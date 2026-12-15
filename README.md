@@ -74,17 +74,19 @@ sudo apt install ./PDF-Tools.deb
 
 ## Features
 
-**Offline :** PDF Editor · Merge · Split · Rotate · Extract Text · Images ⇄ PDF
+**Offline :** PDF Editor (with page rotation) · Merge · Split · Extract Text · Images ⇄ PDF
 
-**Online :** AI Translate (Claude API key, or the free Google option)
+**Online :** AI Translate — Claude (API key), or Google: free, Cloud Basic (API key) or Cloud Advanced (Translation LLM; can translate a whole PDF and keep its layout — needs a Google Cloud project)
 
 **Word ⇄ PDF :** uses the free [LibreOffice](https://www.libreoffice.org/download/) suite.
 - **Windows / Linux app:** just install LibreOffice — the app converts directly, no other setup.
 - **Browser version:** browsers can't run LibreOffice, so start the included server once: `node server/convert-server.js`, then keep its address (`http://localhost:3000`) in the tool.
 
-**EN** — PDF Editor highlights: Acrobat-style comments, sticky notes (with images), symbols (α β → ✓ …) in notes and text, type a page number to jump to it, zoom with −/+ or Ctrl+wheel.
+**EN** — PDF Editor highlights: Acrobat-style comments, sticky notes (with images), symbols (α β → ✓ …) in notes and text, type a page number to jump to it, zoom with −/+ or Ctrl+wheel, rotate one page or all pages (Ctrl+Shift+Plus / Minus) — comments and edits turn with the page and the rotation is saved.
 
-**TR** — PDF düzenleyici: Acrobat benzeri yorumlar, görsel eklenebilen yapışkan notlar, not ve metinlerde semboller (α β → ✓ …), sayfa numarası yazıp doğrudan gitme, −/+ veya Ctrl+tekerlek ile yakınlaştırma.
+**TR** — PDF düzenleyici: Acrobat benzeri yorumlar, görsel eklenebilen yapışkan notlar, not ve metinlerde semboller (α β → ✓ …), sayfa numarası yazıp doğrudan gitme, −/+ veya Ctrl+tekerlek ile yakınlaştırma, tek sayfayı veya tüm sayfaları döndürme (Ctrl+Shift+Artı / Eksi) — yorumlar ve eklemeler sayfayla birlikte döner, döndürme PDF'e kaydedilir.
+
+**Appearance / Görünüm :** Light, Dark or System theme · Crimson, Violet, Ocean or Teal colour · four text & icon sizes. The layout adapts to the window: full sidebar, icon rail, or a menu on small screens and phones. / Açık, Koyu veya Sistem teması · dört renk · dört yazı-simge boyutu; düzen pencere boyutuna göre uyarlanır.
 
 ## Build it with
 

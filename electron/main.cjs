@@ -4,9 +4,18 @@ const fs = require("fs");
 const { pathToFileURL } = require("url");
 const { libreOfficeInfo, convertBuffer, MAX_BYTES } = require("./convert-core.cjs");
 
-// The UI is designed in a light theme: keep native controls (scrollbars, select
-// pop-ups, dialogs) light too, even when Windows / the Linux desktop is dark.
-nativeTheme.themeSource = "light";
+// Theme: the app has Light / Dark / System themes. Native parts (title bar,
+// scrollbars, select pop-ups, dialogs) follow the choice made in the app,
+// remembered here so the window opens in the right colours.
+const THEME_MODES = ["light", "dark", "system"];
+const themeFile = () => path.join(app.getPath("userData"), "theme.json");
+function loadThemeMode() {
+  try {
+    const m = JSON.parse(fs.readFileSync(themeFile(), "utf8")).mode;
+    return THEME_MODES.includes(m) ? m : "system";
+  } catch (_) { return "system"; }
+}
+nativeTheme.themeSource = loadThemeMode();
 
 // Single-instance lock: double-clicking the exe again focuses the open window
 // instead of starting a second copy.
@@ -44,9 +53,9 @@ if (!gotLock) {
       width: st.width,
       height: st.height,
       ...(st.x !== undefined ? { x: st.x, y: st.y } : {}),
-      minWidth: 900,
-      minHeight: 600,
-      backgroundColor: "#F4F3EF",
+      minWidth: 640,
+      minHeight: 480,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#111215" : "#F4F3EF",
       show: false,
       autoHideMenuBar: true,
       icon: path.join(__dirname, "..", "build", process.platform === "win32" ? "icon.ico" : "icon.png"),
@@ -123,6 +132,12 @@ if (!gotLock) {
       mainWindow = null;
     });
   }
+
+  ipcMain.on("theme:set", (_e, mode) => {
+    if (!THEME_MODES.includes(mode) || nativeTheme.themeSource === mode) return;
+    nativeTheme.themeSource = mode;
+    try { fs.writeFileSync(themeFile(), JSON.stringify({ mode })); } catch (_) {}
+  });
 
   // ── LibreOffice conversion (Word ⇄ PDF) without a separate server ──
   ipcMain.handle("lo:info", (_e, recheck) => {
