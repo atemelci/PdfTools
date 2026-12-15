@@ -5,7 +5,6 @@ const SIDEBAR_TOOLS = [
   { id: "editor",    label: "PDF Editor",   icon: "editor",    section: "Tools", desc: "Add text, shapes & redact visually" },
   { id: "merge",     label: "Merge PDFs",   icon: "merge",     section: "Tools", desc: "Combine multiple PDFs into one" },
   { id: "split",     label: "Split PDF",    icon: "split",     section: "Tools", desc: "Extract pages or split into parts" },
-  { id: "rotate",    label: "Rotate Pages", icon: "rotate",    section: "Tools", desc: "Rotate specific pages" },
   { id: "translate", label: "Translate PDF",icon: "translate", section: "Tools", desc: "Translate PDF text between languages" },
   { id: "extract",   label: "Extract Text", icon: "extract",   section: "Tools", desc: "Pull text content from PDF" },
   { id: "img2pdf",   label: "Images → PDF", icon: "img2pdf",   section: "Image Conversion", desc: "Convert/merge JPG, PNG, JPEG into one PDF" },
@@ -85,6 +84,21 @@ const FONT_OPTIONS = [
 
 const FONT_SIZES = [8,10,12,14,16,18,20,24,28,32,36,42,48,60,72];
 
+// Added text, images and shapes turn with their page when it is rotated in
+// the editor: `rot` = 90/180/270° clockwise in the page view, around the text
+// anchor or the box centre. (x, y, w, h) stay the unrotated box.
+const rotPt = (px, py, cx, cy, deg) => {
+  if (!deg) return { x: px, y: py };
+  const r = deg * Math.PI / 180, c = Math.round(Math.cos(r) * 1e9) / 1e9, sn = Math.round(Math.sin(r) * 1e9) / 1e9;
+  const dx = px - cx, dy = py - cy;
+  return { x: cx + dx * c - dy * sn, y: cy + dx * sn + dy * c };
+};
+const annPivot = (a) => (a.type === "text" ? { x: a.x, y: a.y } : { x: a.x + a.w / 2, y: a.y + a.h / 2 });
+const annRotAttr = (a) => { if (!a.rot) return undefined; const p = annPivot(a); return `rotate(${a.rot} ${p.x} ${p.y})`; };
+const annVisBox = (a) => ((a.rot === 90 || a.rot === 270) && a.w != null
+  ? { x: a.x + a.w / 2 - a.h / 2, y: a.y + a.h / 2 - a.w / 2, w: a.h, h: a.w }
+  : { x: a.x, y: a.y, w: a.w, h: a.h });
+
 /* ──────────────────────────────────────────────
    THEME — light "editorial" palette.
    Paper-white surfaces, ink black, one striking red.
@@ -96,6 +110,7 @@ const T = {
   ink:       "#18181A",   // bold near-black accent element
   border:    "rgba(0,0,0,.10)",
   borderUp:  "rgba(0,0,0,.16)",
+  hover:     "rgba(0,0,0,.05)",
   text:      "#1A1A1C",   // primary ink
   dim:       "#5C5C5A",   // secondary
   faint:     "#8C8C88",   // tertiary
@@ -120,6 +135,7 @@ const ICON_PATHS = {
   merge:     '<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
   split:     '<circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><path d="M8.2 7.4 20 16.6M8.2 16.6 20 7.4"/>',
   rotate:    '<path d="M20.5 12a8.5 8.5 0 1 1-2.4-5.9"/><path d="M20.5 4v4h-4"/>',
+  rotateL:   '<path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9"/><path d="M3.5 4v4h4"/>',
   img2pdf:   '<rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="8.2" cy="9" r="1.4"/><path d="M21 14.5 16 10 6.5 18.5"/><path d="M12 21h0"/>',
   pdf2img:   '<path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V9Z"/><path d="M13 3v6h6"/><path d="M9 17l2-2.2 1.6 1.6L15 13"/>',
   translate: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z"/>',
@@ -794,6 +810,74 @@ function loadImageFile(file) {
   });
 }
 
+// ── Google Cloud Translation (official APIs) ──
+// Basic (v2) accepts an API key. Advanced (v3: Translation LLM, layout-keeping
+// PDF translation) accepts only OAuth tokens: we mint one locally from a
+// service-account JSON key (signed JWT, WebCrypto) — no server involved.
+function b64url(data) {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
+  return bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const _gcpTokens = {};
+async function gcpAccessToken(sa) {
+  const cached = _gcpTokens[sa.client_email];
+  if (cached && cached.exp > Date.now() + 60000) return cached.token;
+  if (!(window.crypto && window.crypto.subtle)) throw new Error("This browser can't sign Google credentials (needs a secure https:// page).");
+  const der = dataUrlToBytes("data:;base64," + String(sa.private_key || "").replace(/-----[^-]+-----/g, "").replace(/\s+/g, ""));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const now = Math.floor(Date.now() / 1000), aud = sa.token_uri || "https://oauth2.googleapis.com/token";
+  const unsigned = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." +
+    b64url(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/cloud-translation", aud, iat: now, exp: now + 3600 }));
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const res = await fetch(aud, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + unsigned + "." + b64url(sig) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.access_token) throw new Error("Google sign-in failed: " + (j.error_description || j.error || res.status));
+  _gcpTokens[sa.client_email] = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return j.access_token;
+}
+async function gcpError(res) {
+  const j = await res.json().catch(() => null);
+  const msg = (j && j.error && (j.error.message || j.error.status)) || `HTTP ${res.status}`;
+  return new Error(res.status === 401 || res.status === 403 ? `${msg} — check the key / access token, that the Cloud Translation API is enabled and the account has the "Cloud Translation API User" role.` : msg);
+}
+// One chunk of plain text through Cloud Translation Basic (v2, API key).
+async function gcpTranslateBasic(apiKey, text, sl, tl) {
+  const res = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(apiKey)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ q: [text], source: sl, target: tl, format: "text" }),
+  });
+  if (!res.ok) throw await gcpError(res);
+  const j = await res.json();
+  return ((j.data && j.data.translations) || []).map(t => t.translatedText).join("");
+}
+// One chunk through Cloud Translation Advanced (v3) — Translation LLM or NMT.
+async function gcpTranslateAdvanced({ token, project, location, model }, text, sl, tl) {
+  const parent = `projects/${project}/locations/${location}`;
+  const res = await fetch(`https://translation.googleapis.com/v3/${parent}:translateText`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ contents: [text], mimeType: "text/plain", sourceLanguageCode: sl, targetLanguageCode: tl,
+      model: `${parent}/models/general/${model === "nmt" ? "nmt" : "translation-llm"}` }),
+  });
+  if (!res.ok) throw await gcpError(res);
+  const j = await res.json();
+  return (j.translations || []).map(t => t.translatedText).join("");
+}
+// Whole PDF through Advanced document translation — returns a translated PDF
+// with the original layout (synchronous limit: 20 MB, 300 pages for text PDFs).
+async function gcpTranslatePdf({ token, project, location }, pdfBytes, sl, tl, nativeOnly) {
+  const res = await fetch(`https://translation.googleapis.com/v3/projects/${project}/locations/${location}:translateDocument`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ sourceLanguageCode: sl, targetLanguageCode: tl, isTranslateNativePdfOnly: !!nativeOnly,
+      documentInputConfig: { mimeType: "application/pdf", content: bytesToBase64(pdfBytes) } }),
+  });
+  if (!res.ok) throw await gcpError(res);
+  const j = await res.json();
+  const out = j.documentTranslation && j.documentTranslation.byteStreamOutputs && j.documentTranslation.byteStreamOutputs[0];
+  if (!out) throw new Error("Google returned no translated document.");
+  return dataUrlToBytes("data:;base64," + out);
+}
+
 // Load a classic script once (works under file:// in the desktop app too).
 const _scriptLoads = {};
 function loadScriptOnce(src) {
@@ -1088,9 +1172,12 @@ function PDFEditor({ pdfLib }) {
   const [scale, setScale]             = useState(1.25);
   const [zoomMode, setZoomMode]       = useState("custom");   // "custom" | "fitWidth" | "fitPage"
   const [showZoomMenu, setShowZoomMenu] = useState(false);
+  const [showRotMenu, setShowRotMenu]   = useState(false);
   const [zoomText, setZoomText]       = useState(null);       // zoom % being typed, or null
   const [pageText, setPageText]       = useState(null);       // page number being typed, or null
   const [dprVersion, setDprVersion]   = useState(0);          // bumped when devicePixelRatio changes → re-render the page
+  const [pageRot, setPageRot]         = useState({});         // {pageIdx: extra rotation in degrees} made in the editor
+  const pageRotRef                    = useRef({});
   const [editMode, setEditMode]       = useState("addText");
   const [annotations, setAnnotations] = useState([]);
   const [history, setHistory]         = useState([[]]); // stack of annotation snapshots
@@ -1194,7 +1281,7 @@ function PDFEditor({ pdfLib }) {
     ? { x: ann.x, y: ann.y, dx: STICKY_PX / 2, dy: STICKY_PX / 2 }
     : ann.type === "note"
     ? { x: ann.bx ?? ann.x, y: ann.by ?? ann.y, dx: ann.bdx || 0, dy: ann.bdy || 0 }
-    : { x: (ann.x || 0) + (ann.w || 0), y: (ann.y || 0) + Math.min((ann.h || 0) / 2, 9), dx: BADGE_DX, dy: 0 };
+    : (() => { const b = annVisBox(ann); return { x: (b.x || 0) + (b.w || 0), y: (b.y || 0) + Math.min((b.h || 0) / 2, 9), dx: BADGE_DX, dy: 0 }; })();
 
   // Nearest scrollable ancestor (the app's main content pane), or null for the window.
   const getScrollParent = (el) => {
@@ -1330,7 +1417,11 @@ function PDFEditor({ pdfLib }) {
   const dragOffRef   = useRef({ x:0, y:0 });
 
   // ── Undo / Redo helpers ──
+  // Each snapshot also remembers the page rotations (__rot), so undo/redo
+  // restores pages and their annotations together.
+  const applyRot = (rot) => { pageRotRef.current = rot || {}; setPageRot(rot || {}); };
   const pushHistory = (newAnns) => {
+    if (!newAnns.__rot) newAnns.__rot = pageRotRef.current;
     const currentIdx = historyIdxRef.current;
     setHistory(prev => {
       const trimmed = prev.slice(0, currentIdx + 1); // use ref value — never stale
@@ -1348,6 +1439,7 @@ function PDFEditor({ pdfLib }) {
     historyIdxRef.current = newIdx;
     setHistoryIdx(newIdx);
     setAnnotations(history[newIdx]);
+    applyRot(history[newIdx].__rot);
     setSelected(null);
   };
 
@@ -1357,6 +1449,7 @@ function PDFEditor({ pdfLib }) {
     historyIdxRef.current = newIdx;
     setHistoryIdx(newIdx);
     setAnnotations(history[newIdx]);
+    applyRot(history[newIdx].__rot);
     setSelected(null);
   };
 
@@ -1392,6 +1485,9 @@ function PDFEditor({ pdfLib }) {
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
       if (mod && (e.key === "y" || (e.key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+      // Acrobat rotate-view shortcuts: Ctrl+Shift+Plus / Ctrl+Shift+Minus
+      if (pdfJsDocRef.current && mod && e.shiftKey && (e.code === "Equal" || e.code === "NumpadAdd")) { e.preventDefault(); rotatePages([currentPage], 90); return; }
+      if (pdfJsDocRef.current && mod && e.shiftKey && (e.code === "Minus" || e.code === "NumpadSubtract")) { e.preventDefault(); rotatePages([currentPage], -90); return; }
       // Acrobat zoom shortcuts: Ctrl +/-, Ctrl+0 fit page, Ctrl+1 actual size, Ctrl+2 fit width
       if (pdfJsDocRef.current && mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); zoomStep(1); }
       if (pdfJsDocRef.current && mod && e.key === "-") { e.preventDefault(); zoomStep(-1); }
@@ -1517,7 +1613,7 @@ function PDFEditor({ pdfLib }) {
 
   const loadPDF = async (f) => {
     setLoading(true); setError(""); setAnnotations([]); setHistory([[]]); setHistoryIdx(0); setSaveResult(null);
-    historyIdxRef.current = 0; setSelected(null); setActiveComment(null);
+    historyIdxRef.current = 0; setSelected(null); setActiveComment(null); applyRot({});
     importedRef.current = []; hiddenRef.current = new Set(); alwaysHiddenRef.current = new Set();
     setFile(f);
     try {
@@ -1557,11 +1653,77 @@ function PDFEditor({ pdfLib }) {
     setLoading(false);
   };
 
+  // ── Page rotation (in the editor; written to the PDF on save) ──
+  const viewRotation = (page, pageIdx) => ((((page.rotate || 0) + (pageRotRef.current[pageIdx] || 0)) % 360) + 360) % 360;
+  const rotatePages = (idxs, delta) => rotatePagesBy(Object.fromEntries(idxs.map(i => [i, delta])));
+  // deltas: {pageIdx: degrees (multiple of 90, + = clockwise)}
+  const rotatePagesBy = async (deltas) => {
+    const pdfDocJs = pdfJsDocRef.current;
+    const idxs = Object.keys(deltas).map(Number).filter(i => ((deltas[i] % 360) + 360) % 360);
+    if (!pdfDocJs || !idxs.length) return;
+    const next = { ...pageRotRef.current };
+    const maps = {}, vecs = {};
+    for (const i of idxs) {
+      const delta = deltas[i];
+      const d = ((delta % 360) + 360) % 360;
+      vecs[i] = (dx, dy) => (d === 90 ? { x: -dy, y: dx } : d === 270 ? { x: dy, y: -dx } : { x: -dx, y: -dy });
+      const page = await pdfDocJs.getPage(i + 1);
+      const oldVp = page.getViewport({ scale: 1, rotation: viewRotation(page, i) });
+      const extra = ((((next[i] || 0) + delta) % 360) + 360) % 360;
+      if (extra) next[i] = extra; else delete next[i];
+      const newVp = page.getViewport({ scale: 1, rotation: ((((page.rotate || 0) + extra) % 360) + 360) % 360 });
+      maps[i] = (x, y) => { const [px, py] = oldVp.convertToPdfPoint(x, y); const [nx, ny] = newVp.convertToViewportPoint(px, py); return { x: nx, y: ny }; };
+    }
+    // Rotate a box: map its corners and take their bounding box.
+    const box = (m, x, y, w, h) => {
+      const a = m(x, y), b = m(x + w, y + h);
+      return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+    };
+    // Same size, centre follows the page (images, shapes, text boxes stay upright).
+    const centre = (m, x, y, w, h) => { const c = m(x + w / 2, y + h / 2); return { x: c.x - w / 2, y: c.y - h / 2 }; };
+    const out = annotations.map(a => {
+      const m = maps[a.page];
+      if (!m || a.type === "reply") return a;
+      const n = { ...a };
+      if (a.type === "highlight" || a.type === "redact" || (a.type === "note" && !a.sticky)) {
+        Object.assign(n, box(m, a.x, a.y, a.w, a.h));
+        if (a.quads) n.quads = a.quads.map(q => box(m, q.x, q.y, q.w, q.h));
+        if (a.bx != null && a.by != null) { const p = m(a.bx, a.by); n.bx = p.x; n.by = p.y; }
+        if (a.bdx != null || a.bdy != null) { const v = vecs[a.page](a.bdx || 0, a.bdy || 0); n.bdx = v.x; n.bdy = v.y; }
+      } else if (a.type === "sticky") {
+        // The icon stays upright; its image window keeps its size and follows the page.
+        Object.assign(n, centre(m, a.x, a.y, a.w, a.h));
+        if (a.image) { const c = centre(m, a.x + a.image.dx, a.y + a.image.dy, a.image.w, a.image.h); n.image = { ...a.image, dx: c.x - n.x, dy: c.y - n.y }; }
+      } else if (a.type === "sign" && a.points) {
+        n.points = a.points.map(pt => m(pt.x, pt.y));
+      } else if (a.type === "text") {
+        // Turns with the page like printed text: same anchor, rotated direction.
+        const p = m(a.x, a.y); n.x = p.x; n.y = p.y;
+        n.rot = (((a.rot || 0) + deltas[a.page]) % 360 + 360) % 360 || undefined;
+      } else if ((a.type === "rect" || a.type === "circle") && a.w != null && !a.rot) {
+        Object.assign(n, box(m, a.x, a.y, a.w, a.h));   // area shapes keep covering the same content
+      } else if (a.w != null && a.h != null) {
+        // Images, symbols, arrows, stars …: same size, turned with the page around their centre.
+        Object.assign(n, centre(m, a.x, a.y, a.w, a.h));
+        n.rot = (((a.rot || 0) + deltas[a.page]) % 360 + 360) % 360 || undefined;
+      } else if (a.x != null && a.y != null) {
+        const p = m(a.x, a.y); n.x = p.x; n.y = p.y;
+      }
+      return n;
+    });
+    out.__rot = next;
+    pageRotRef.current = next;
+    setPageRot(next);
+    setActiveComment(null); setHoverNote(null);
+    pushHistory(out);
+  };
+
   const renderPage = useCallback(async (pageIdx) => {
     if (!pdfJsDocRef.current || !canvasRef.current) return;
     const page   = await pdfJsDocRef.current.getPage(pageIdx + 1);
-    const vp     = page.getViewport({ scale });
-    const vp1    = page.getViewport({ scale: 1 });
+    const rotation = viewRotation(page, pageIdx);
+    const vp     = page.getViewport({ scale, rotation });
+    const vp1    = page.getViewport({ scale: 1, rotation });
     const canvas = canvasRef.current;
     if (!canvas) return;
     // Only one render may draw into the canvas at a time (fast zoom/page clicks).
@@ -1592,7 +1754,7 @@ function PDFEditor({ pdfLib }) {
     if (renderTaskRef.current === task) renderTaskRef.current = null;
   }, [scale]);
 
-  useEffect(() => { renderPage(currentPage); }, [currentPage, scale, renderPage, docVersion, storageVersion, dprVersion]);
+  useEffect(() => { renderPage(currentPage); }, [currentPage, scale, renderPage, docVersion, storageVersion, dprVersion, pageRot]);
 
   // ── Crisp rendering: keep the page on whole DEVICE pixels ──
   // With Windows display scaling (125 %, 150 %…) the page often lands between
@@ -1814,9 +1976,11 @@ function PDFEditor({ pdfLib }) {
 
     if (editMode === "select") {
       const hit = [...pageAnnotations].reverse().find(a => {
-        if (a.type === "text") return pos.x >= a.x && pos.x <= a.x + 300 && pos.y >= a.y - a.fontSize - 4 && pos.y <= a.y + 8;
-        if (a.type === "sign") return pos.x >= a.x - 10 && pos.x <= a.x + 100 && pos.y >= a.y - 10 && pos.y <= a.y + 60;
-        return pos.x >= a.x && pos.x <= a.x + a.w && pos.y >= a.y && pos.y <= a.y + a.h;
+        // Test in the annotation's own (unrotated) frame.
+        const q = a.rot ? (() => { const pv = annPivot(a); return rotPt(pos.x, pos.y, pv.x, pv.y, -a.rot); })() : pos;
+        if (a.type === "text") return q.x >= a.x && q.x <= a.x + 300 && q.y >= a.y - a.fontSize - 4 && q.y <= a.y + 8;
+        if (a.type === "sign") return q.x >= a.x - 10 && q.x <= a.x + 100 && q.y >= a.y - 10 && q.y <= a.y + 60;
+        return q.x >= a.x && q.x <= a.x + a.w && q.y >= a.y && q.y <= a.y + a.h;
       });
       if (hit) {
         setSelected(hit.id);
@@ -1987,7 +2151,7 @@ function PDFEditor({ pdfLib }) {
     if (!pdfDoc) return;
     setSaving(true);
     try {
-      const { rgb, StandardFonts, PDFName, PDFNumber, PDFArray, PDFDict, PDFHexString, PDFString, PDFRawStream, PDFBool, PDFRef } = pdfLib;
+      const { rgb, StandardFonts, PDFName, PDFNumber, PDFArray, PDFDict, PDFHexString, PDFString, PDFRawStream, PDFBool, PDFRef, degrees } = pdfLib;
       // Re-load the ORIGINAL file for every save so output never accumulates
       // duplicate annotations or re-stamped drawings across repeated saves.
       const doc   = file ? await pdfLib.PDFDocument.load(await file.arrayBuffer()) : pdfDoc;
@@ -1998,7 +2162,10 @@ function PDFEditor({ pdfLib }) {
       // display (handles CropBox offsets and rotated pages).
       const vps = {};
       for (const p of new Set(annotations.map(a => a.page))) {
-        try { vps[p] = (await pdfJsDocRef.current.getPage(p + 1)).getViewport({ scale: 1 }); } catch (_) {}
+        try {
+          const pg = await pdfJsDocRef.current.getPage(p + 1);
+          vps[p] = pg.getViewport({ scale: 1, rotation: viewRotation(pg, p) });
+        } catch (_) {}
       }
       const toPdf = (pi, x, y) => vps[pi] ? vps[pi].convertToPdfPoint(x, y) : [x, pages[pi].getSize().height - y];
       const boxToPdf = (pi, x, y, w, h) => {
@@ -2059,7 +2226,8 @@ function PDFEditor({ pdfLib }) {
       };
       // A Text (sticky-note) annotation carrying a comment on a non-highlight item.
       const addTextNote = (page, ann) => {
-        const [x, y] = toPdf(ann.page, ann.x, ann.y);
+        const vb = ann.w != null ? annVisBox(ann) : ann;
+        const [x, y] = toPdf(ann.page, vb.x, vb.y);
         const annot = PDFDict.withContext(ctx);
         annot.set(PDFName.of("Type"), PDFName.of("Annot"));
         annot.set(PDFName.of("Subtype"), PDFName.of("Text"));
@@ -2200,27 +2368,27 @@ function PDFEditor({ pdfLib }) {
         const P = (x, y) => toPdf(ann.page, x, y);
         const B = () => boxToPdf(ann.page, ann.x, ann.y, ann.w, ann.h);
 
+        // The page's view rotation (0/90/180/270, incl. rotations made in the
+        // editor): text, images and shapes are drawn so they appear upright and
+        // exactly where they were placed, in every viewer.
+        const R = vps[ann.page] ? ((vps[ann.page].rotation % 360) + 360) % 360 : 0;
+        const V = (vx, vy) => { const [x, y] = P(vx, vy); return { x, y }; };
+
         if (ann.type === "text" && ann.text) {
           // Standard PDF fonts only cover Western European characters; Turkish
           // ş ğ ı İ, Greek, math symbols, arrows, ✓ … use the bundled Unicode font.
           let f = pickFont(ann);
           try { f.encodeText(ann.text.replace(/\r?\n/g, "")); } catch (_) { f = await unicodeFont(doc, !!ann.bold); }
-          const textSize = ann.fontSize * 1.1;
-          const [textX, textY] = P(ann.x, ann.y);
-          page.drawText(ann.text, {
-            x: textX, y: textY,
-            size: textSize,
-            font: f, color: hexToRgb(ann.color || "#000000"),
-          });
-          // Draw underline manually (pdf-lib has no textDecoration support)
+          const textSize = ann.fontSize * 1.1, lh = ann.fontSize * 1.3, col = hexToRgb(ann.color || "#000000");
+          const o = V(ann.x, ann.y), ar = ann.rot || 0;
+          page.drawText(ann.text, { x: o.x, y: o.y, size: textSize, lineHeight: lh, font: f, color: col, rotate: degrees(R - ar) });
+          // Underline (pdf-lib has no textDecoration) — one per line.
           if (ann.underline) {
-            const textWidth = f.widthOfTextAtSize(ann.text, textSize);
-            const underlineY = textY - textSize * 0.15;
-            page.drawLine({
-              start: { x: textX, y: underlineY },
-              end:   { x: textX + textWidth, y: underlineY },
-              thickness: Math.max(0.5, textSize * 0.07),
-              color: hexToRgb(ann.color || "#000000"),
+            ann.text.split(/\r?\n/).forEach((line, li) => {
+              if (!line) return;
+              const uy = ann.y + li * lh + textSize * 0.15;
+              const a1 = rotPt(ann.x, uy, ann.x, ann.y, ar), a2 = rotPt(ann.x + f.widthOfTextAtSize(line, textSize), uy, ann.x, ann.y, ar);
+              page.drawLine({ start: V(a1.x, a1.y), end: V(a2.x, a2.y), thickness: Math.max(0.5, textSize * 0.07), color: col });
             });
           }
         }
@@ -2236,66 +2404,38 @@ function PDFEditor({ pdfLib }) {
           addHighlightAnnot(page, ann);
         }
         if (["rect","circle","triangle","arrow","arrowUp","star","diamond","line","dblArrow","callout","checkmark","cross"].includes(ann.type)) {
-          const shSc = hexToRgb(ann.strokeColor || "#000000");
-          const shFc = ann.fillShape ? hexToRgb(ann.fillColor || ann.strokeColor || "#000000") : undefined;
-          const shB = B();
-          const shX = shB.x, shY = shB.y, shW = shB.w, shH = shB.h;
-          const shCx = shX+shW/2, shCy = shY+shH/2, shBw = ann.strokeWidth || 1.5;
-          const pt = (px,py) => ({x:px, y:py});
-
-          if (ann.type === "rect" || ann.type === "callout") {
-            const rh = ann.type==="callout" ? shH*0.8 : shH;
-            if(shFc){page.drawRectangle({x:shX,y:shY,width:shW,height:rh,borderColor:shSc,borderWidth:shBw,color:shFc});}
-            else{page.drawRectangle({x:shX,y:shY,width:shW,height:rh,borderColor:shSc,borderWidth:shBw,opacity:0});}
+          // Same geometry as the on-screen overlay (view coordinates), drawn as
+          // SVG paths placed at the page's view origin and rotation.
+          const sc = hexToRgb(ann.strokeColor || "#000000");
+          const fc = ann.fillShape ? hexToRgb(ann.fillColor || ann.strokeColor || "#000000") : undefined;
+          const bw = ann.strokeWidth || 1.5;
+          // Path in the shape's own frame (origin = box centre), placed at the
+          // centre and turned with the page view (+ the shape's own rotation).
+          const { w, h } = ann, x = -w / 2, y = -h / 2, cx = 0, cy = 0;
+          const o = V(ann.x + w / 2, ann.y + h / 2), rr = degrees(R - (ann.rot || 0));
+          const path = (d, fill, width = bw) => page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rr, color: fill, borderColor: sc, borderWidth: width });
+          const stroke = (d, width = bw) => path(d, undefined, width);
+          const head = (d) => page.drawSvgPath(d, { x: o.x, y: o.y, rotate: rr, color: sc, borderColor: sc, borderWidth: 0.5 });
+          const t = ann.type;
+          if (t === "rect")     path(`M${x} ${y}H${x + w}V${y + h}H${x}Z`, fc);
+          if (t === "circle")   path(`M${cx - w / 2} ${cy}A${w / 2} ${h / 2} 0 1 0 ${cx + w / 2} ${cy}A${w / 2} ${h / 2} 0 1 0 ${cx - w / 2} ${cy}Z`, fc);
+          if (t === "triangle") path(`M${cx} ${y}L${x} ${y + h}L${x + w} ${y + h}Z`, fc);
+          if (t === "diamond")  path(`M${cx} ${y}L${x + w} ${cy}L${cx} ${y + h}L${x} ${cy}Z`, fc);
+          if (t === "star") {
+            const R1 = Math.min(w, h) / 2, R2 = Math.min(w, h) / 4;
+            path(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? R2 : R1; return `${i ? "L" : "M"}${cx + r * Math.cos(a)} ${cy + r * Math.sin(a)}`; }).join("") + "Z", fc);
           }
-          if (ann.type === "circle") {
-            if(shFc){page.drawEllipse({x:shCx,y:shCy,xScale:shW/2,yScale:shH/2,borderColor:shSc,borderWidth:shBw,color:shFc});}
-            else{page.drawEllipse({x:shCx,y:shCy,xScale:shW/2,yScale:shH/2,borderColor:shSc,borderWidth:shBw,opacity:0});}
-          }
-          if (ann.type === "line") {
-            page.drawLine({ start:pt(shX,shY), end:pt(shX+shW,shY+shH), thickness:shBw, color:shSc });
-          }
-          if (ann.type === "triangle") {
-            page.drawLine({ start:pt(shCx,shY+shH), end:pt(shX,shY),       thickness:shBw, color:shSc });
-            page.drawLine({ start:pt(shX,shY),       end:pt(shX+shW,shY),   thickness:shBw, color:shSc });
-            page.drawLine({ start:pt(shX+shW,shY),   end:pt(shCx,shY+shH), thickness:shBw, color:shSc });
-          }
-          if (ann.type === "diamond") {
-            page.drawLine({ start:pt(shCx,shY+shH), end:pt(shX,shCy),     thickness:shBw, color:shSc });
-            page.drawLine({ start:pt(shX,shCy),      end:pt(shCx,shY),     thickness:shBw, color:shSc });
-            page.drawLine({ start:pt(shCx,shY),      end:pt(shX+shW,shCy), thickness:shBw, color:shSc });
-            page.drawLine({ start:pt(shX+shW,shCy),  end:pt(shCx,shY+shH), thickness:shBw, color:shSc });
-          }
-          if (ann.type === "arrow" || ann.type === "dblArrow") {
-            page.drawLine({ start:pt(shX,shCy), end:pt(shX+shW,shCy), thickness:shBw, color:shSc });
-          }
-          if (ann.type === "arrowUp") {
-            page.drawLine({ start:pt(shCx,shY), end:pt(shCx,shY+shH), thickness:shBw, color:shSc });
-          }
-          if (ann.type === "star") {
-            const starPtsArr = Array.from({length:10},(_,si)=>{
-              const sa=(si*Math.PI/5)-Math.PI/2, sr=si%2===0?Math.min(shW,shH)/2:Math.min(shW,shH)/4;
-              return {x:shCx+sr*Math.cos(sa), y:shCy+sr*Math.sin(sa)};
-            });
-            for(let si=0;si<starPtsArr.length;si++){
-              page.drawLine({ start:pt(starPtsArr[si].x,starPtsArr[si].y), end:pt(starPtsArr[(si+1)%starPtsArr.length].x,starPtsArr[(si+1)%starPtsArr.length].y), thickness:shBw, color:shSc });
-            }
-          }
-          if (ann.type === "checkmark") {
-            const ckBw = shBw * 1.4;
-            page.drawLine({ start:pt(shX+shW*0.08, shY+shH*0.5),  end:pt(shX+shW*0.38, shY+shH*0.18), thickness:ckBw, color:shSc });
-            page.drawLine({ start:pt(shX+shW*0.38, shY+shH*0.18), end:pt(shX+shW*0.92, shY+shH*0.82), thickness:ckBw, color:shSc });
-          }
-          if (ann.type === "cross") {
-            const crP = shW * 0.1, crBw = shBw * 1.4;
-            page.drawLine({ start:pt(shX+crP,     shY+shH-crP), end:pt(shX+shW-crP, shY+crP),     thickness:crBw, color:shSc });
-            page.drawLine({ start:pt(shX+shW-crP, shY+shH-crP), end:pt(shX+crP,     shY+crP),     thickness:crBw, color:shSc });
-          }
+          if (t === "callout") { const tl = 14; path(`M${x} ${y}H${x + w}V${y + h - tl}H${x + 28}L${x + 20} ${y + h}L${x + 16} ${y + h - tl}H${x}Z`, fc); }
+          if (t === "line")     stroke(`M${x} ${y + h}L${x + w} ${y}`);
+          if (t === "arrow")    { const mx = x + w - 12; stroke(`M${x} ${cy}L${mx} ${cy}`); head(`M${x + w} ${cy}L${mx} ${cy - 8}L${mx} ${cy + 8}Z`); }
+          if (t === "arrowUp")  { const my = y + 12; stroke(`M${cx} ${y + h}L${cx} ${my}`); head(`M${cx} ${y}L${cx - 8} ${my}L${cx + 8} ${my}Z`); }
+          if (t === "dblArrow") { const lx = x + 12, rx = x + w - 12; stroke(`M${lx} ${cy}L${rx} ${cy}`); head(`M${x} ${cy}L${lx} ${cy - 8}L${lx} ${cy + 8}Z`); head(`M${x + w} ${cy}L${rx} ${cy - 8}L${rx} ${cy + 8}Z`); }
+          if (t === "checkmark") stroke(`M${x + w * 0.08} ${y + h * 0.5}L${x + w * 0.38} ${y + h * 0.82}L${x + w * 0.92} ${y + h * 0.18}`, bw * 1.4);
+          if (t === "cross")    { const p = w * 0.1; stroke(`M${x + p} ${y + p}L${x + w - p} ${y + h - p}M${x + w - p} ${y + p}L${x + p} ${y + h - p}`, bw * 1.4); }
         }
         if (ann.type === "sign" && ann.points?.length > 1) {
           for (let i = 0; i < ann.points.length - 1; i++) {
-            const [sx, sy] = P(ann.points[i].x, ann.points[i].y), [ex, ey] = P(ann.points[i+1].x, ann.points[i+1].y);
-            page.drawLine({ start: { x: sx, y: sy }, end: { x: ex, y: ey }, thickness: 1.5, color: rgb(0,0,0.7) });
+            page.drawLine({ start: V(ann.points[i].x, ann.points[i].y), end: V(ann.points[i+1].x, ann.points[i+1].y), thickness: 1.5, color: rgb(0,0,0.7) });
           }
         }
         if (ann.type === "image" && ann.src) {
@@ -2311,14 +2451,12 @@ function PDFEditor({ pdfLib }) {
             cvs.width  = imgEl.naturalWidth  || 400;
             cvs.height = imgEl.naturalHeight || 300;
             cvs.getContext("2d").drawImage(imgEl, 0, 0);
-            const pngDataUrl = cvs.toDataURL("image/png");
-            const base64 = pngDataUrl.split(",")[1];
-            const raw    = atob(base64);
-            const bytes2 = new Uint8Array(raw.length);
-            for (let i = 0; i < raw.length; i++) bytes2[i] = raw.charCodeAt(i);
-            const embeddedImg = await doc.embedPng(bytes2);
-            const ib = B();
-            page.drawImage(embeddedImg, { x: ib.x, y: ib.y, width: ib.w, height: ib.h });
+            const embeddedImg = await doc.embedPng(dataUrlToBytes(cvs.toDataURL("image/png")));
+            cvs.width = cvs.height = 0;
+            // Anchor = the image's bottom-left corner as seen on screen, rotated with the page view.
+            const ar = ann.rot || 0, bl = rotPt(ann.x, ann.y + ann.h, ann.x + ann.w / 2, ann.y + ann.h / 2, ar);
+            const o = V(bl.x, bl.y);
+            page.drawImage(embeddedImg, { x: o.x, y: o.y, width: ann.w, height: ann.h, rotate: degrees(R - ar) });
           } catch (_) { /* skip unembeddable images */ }
         }
       }
@@ -2352,6 +2490,15 @@ function PDFEditor({ pdfLib }) {
         if (ann.comment && ann.comment.trim()) {
           try { addTextNote(pages[ann.page], ann); } catch (_) {}
         }
+      }
+
+      // Page rotations made in the editor.
+      for (const [pi, extra] of Object.entries(pageRotRef.current)) {
+        const pg = pages[+pi];
+        if (!pg || !extra) continue;
+        let base = 0;
+        try { base = (await pdfJsDocRef.current.getPage(+pi + 1)).rotate || 0; } catch (_) { base = pg.getRotation().angle || 0; }
+        pg.setRotation(degrees((((base + extra) % 360) + 360) % 360));
       }
 
       const bytes = await doc.save();
@@ -2782,6 +2929,49 @@ function PDFEditor({ pdfLib }) {
                 );
               })()}
             </div>
+            {/* Rotate — page view and saved file (Acrobat: View ▸ Rotate / Organize Pages) */}
+            {(() => {
+              const zb = { display:"flex", alignItems:"center", justifyContent:"center", width:"32px", height:"30px", border:"none", background:"transparent", color:T.dim, cursor:"pointer", padding:0 };
+              const cur = pageRot[currentPage] || 0;
+              const anyRot = Object.keys(pageRot).length > 0;
+              const all = Array.from({ length: pageCount }, (_, i) => i);
+              const item = (label, onClick, kb, disabled) => (
+                <button key={label} disabled={disabled} onClick={() => { setShowRotMenu(false); onClick(); }} className="zoom-opt"
+                  style={{ display:"flex", alignItems:"center", gap:"8px", width:"100%", padding:"7px 10px", border:"none", borderRadius:"6px", background:"transparent", color: disabled ? T.faintest : T.text, cursor: disabled ? "default" : "pointer", fontSize:"12.5px", fontFamily:T.ui, textAlign:"left" }}>
+                  {label}{kb && <span style={{ marginLeft:"auto", fontSize:"10.5px", color:T.faint, fontFamily:T.mono }}>{kb}</span>}
+                </button>
+              );
+              return (
+                <div role="group" aria-label="Rotate pages" style={{ position:"relative", display:"flex", alignItems:"center", border:`1px solid ${cur ? T.accent : T.border}`, borderRadius:"8px", background:T.surface, height:"32px" }}>
+                  <button onClick={() => rotatePages([currentPage], -90)} title="Rotate this page left (Ctrl+Shift+−)" aria-label="Rotate page left" style={{ ...zb, borderRadius:"7px 0 0 7px" }}
+                    onMouseEnter={e=>e.currentTarget.style.background=T.hover} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="rotateL" size={16}/></button>
+                  <button onClick={() => setShowRotMenu(v => !v)} title="Rotate pages — more options" aria-label="Rotate options"
+                    style={{ ...zb, width:"auto", minWidth:"40px", padding:"0 6px", gap:"3px", borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}`, borderRadius:0, fontFamily:T.mono, fontSize:"11.5px", color: cur ? T.accent : T.faint }}>
+                    {cur ? `${cur}°` : "0°"}<Icon name="chevD" size={12}/>
+                  </button>
+                  <button onClick={() => rotatePages([currentPage], 90)} title="Rotate this page right (Ctrl+Shift++)" aria-label="Rotate page right" style={{ ...zb, borderRadius:"0 7px 7px 0" }}
+                    onMouseEnter={e=>e.currentTarget.style.background=T.hover} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="rotate" size={16}/></button>
+                  {showRotMenu && (
+                    <>
+                      <div onMouseDown={() => setShowRotMenu(false)} style={{ position:"fixed", inset:0, zIndex:60 }}/>
+                      <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, zIndex:61, minWidth:"220px", background:T.surface, border:`1px solid ${T.borderUp}`, borderRadius:"10px", boxShadow:"0 10px 30px rgba(0,0,0,.18)", padding:"5px", lineHeight:1.2 }}>
+                        <div style={{ padding:"6px 10px 4px", fontSize:"10.5px", fontWeight:600, letterSpacing:".06em", textTransform:"uppercase", color:T.faint }}>This page</div>
+                        {item("Rotate left 90°", () => rotatePages([currentPage], -90), "Ctrl+Shift+−")}
+                        {item("Rotate right 90°", () => rotatePages([currentPage], 90), "Ctrl+Shift++")}
+                        {item("Rotate 180°", () => rotatePages([currentPage], 180))}
+                        {item("Reset this page", () => rotatePages([currentPage], -cur), null, !cur)}
+                        <div style={{ height:"1px", background:T.border, margin:"4px 2px" }}/>
+                        <div style={{ padding:"6px 10px 4px", fontSize:"10.5px", fontWeight:600, letterSpacing:".06em", textTransform:"uppercase", color:T.faint }}>All {pageCount} pages</div>
+                        {item("Rotate all left 90°", () => rotatePages(all, -90))}
+                        {item("Rotate all right 90°", () => rotatePages(all, 90))}
+                        {item("Reset all pages", () => rotatePagesBy(Object.fromEntries(Object.entries(pageRotRef.current).map(([i, d]) => [i, -d]))), null, !anyRot)}
+                        <div style={{ padding:"6px 10px 4px", fontSize:"10.5px", color:T.faint, lineHeight:1.45 }}>Rotation is saved into the PDF; comments and edits turn with the page.</div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
             <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px" }}>
               <input value={outputName} onChange={e => setOutputName(e.target.value)}
                 style={{ ...miniInput, width:"120px", fontFamily:T.mono }} placeholder="filename" />
@@ -3137,13 +3327,13 @@ function PDFEditor({ pdfLib }) {
                     </g>;
                   }
 
-                  return <g key={ann.id}>{shape}{sel && <rect x={ann.x-3*ui} y={ann.y-3*ui} width={w+6*ui} height={h+6*ui} fill="none" stroke="#D81F3F" strokeWidth={ui} strokeDasharray={`${5*ui},${3*ui}`} rx={2*ui}/>}</g>;
+                  return <g key={ann.id} transform={annRotAttr(ann)}>{shape}{sel && <rect x={ann.x-3*ui} y={ann.y-3*ui} width={w+6*ui} height={h+6*ui} fill="none" stroke="#D81F3F" strokeWidth={ui} strokeDasharray={`${5*ui},${3*ui}`} rx={2*ui}/>}</g>;
                 }
                 if (ann.type === "text") {
                   const lines = ann.text.split("\n");
                   const lh = ann.fontSize * 1.3;
                   return (
-                    <g key={ann.id}>
+                    <g key={ann.id} transform={annRotAttr(ann)}>
                       {sel && <rect x={ann.x-4*ui} y={ann.y-ann.fontSize-4*ui} width={Math.max(...lines.map(l=>l.length))*ann.fontSize*0.6+8*ui} height={lines.length*lh+8*ui} fill="rgba(216,31,63,.08)" stroke="#D81F3F" strokeWidth={ui} strokeDasharray={`${5*ui},${3*ui}`} rx={3*ui}/>}
                       {lines.map((line, li) => (
                         <text key={li} x={ann.x} y={ann.y + li*lh}
@@ -3161,7 +3351,7 @@ function PDFEditor({ pdfLib }) {
                 }
                 if (ann.type === "image" && ann.src) {
                   return (
-                    <g key={ann.id}>
+                    <g key={ann.id} transform={annRotAttr(ann)}>
                       <image href={ann.src} x={ann.x} y={ann.y} width={ann.w} height={ann.h} preserveAspectRatio="xMidYMid meet"/>
                       {sel && <rect x={ann.x-2*ui} y={ann.y-2*ui} width={ann.w+4*ui} height={ann.h+4*ui}
                         fill="none" stroke="#D81F3F" strokeWidth={2*ui} strokeDasharray={`${6*ui},${3*ui}`}/>}
@@ -3180,7 +3370,7 @@ function PDFEditor({ pdfLib }) {
                 <g key={"nb-"+a.id} style={{ cursor:"pointer" }}
                    onMouseDown={(e)=>e.stopPropagation()}
                    onClick={(e)=>{ e.stopPropagation(); openCommentPopup(a); }}>
-                  {noteBadge(a.x + a.w, a.y, true, BADGE_DX)}
+                  {(() => { const b = annVisBox(a); return noteBadge(b.x + b.w, b.y, true, BADGE_DX); })()}
                   <title>{a.comment}</title>
                 </g>
               ))}
@@ -3221,7 +3411,7 @@ function PDFEditor({ pdfLib }) {
               const ann = pageAnnotations.find(a => a.id === selected);
               // Resizable: anything stored as a box (image, highlight, redact,
               // shapes) — i.e. has numeric w/h and isn't free text or a path.
-              const isResizable = ann && !ann.existing && typeof ann.w === "number" && typeof ann.h === "number" && ann.type !== "text" && ann.type !== "sign" && ann.type !== "note" && ann.type !== "sticky";
+              const isResizable = ann && !ann.existing && !ann.rot && typeof ann.w === "number" && typeof ann.h === "number" && ann.type !== "text" && ann.type !== "sign" && ann.type !== "note" && ann.type !== "sticky";
               if (!isResizable) return null;
               return (
                 <div style={{
@@ -3264,7 +3454,7 @@ function PDFEditor({ pdfLib }) {
               {/* Resize panel for the selected box annotation */}
               {(() => {
                 const selAnn = annotations.find(a => a.id === selected);
-                const resizable = selAnn && !selAnn.existing && typeof selAnn.w === "number" && typeof selAnn.h === "number" && selAnn.type !== "text" && selAnn.type !== "sign" && selAnn.type !== "note" && selAnn.type !== "sticky";
+                const resizable = selAnn && !selAnn.existing && !selAnn.rot && typeof selAnn.w === "number" && typeof selAnn.h === "number" && selAnn.type !== "text" && selAnn.type !== "sign" && selAnn.type !== "note" && selAnn.type !== "sticky";
                 if (!resizable) return null;
                 const resizeLabel = selAnn.isSignature ? "Resize Signature"
                   : selAnn.type === "image" ? "Resize Image"
@@ -3616,6 +3806,20 @@ export default function PDFTools() {
     return () => { window.removeEventListener("dragover", stop); window.removeEventListener("drop", stop); };
   }, []);
   const [convStatus, setConvStatus]     = useState(null);   // {ok, text} | {checking}
+  // Google translation mode + Cloud credentials. Secrets are kept in this
+  // browser/app only when "Remember" is ticked, and are sent only to Google.
+  const [gcp, setGcpState] = useState(() => {
+    const d = { mode: "free", apiKey: "", saJson: "", token: "", project: "", location: "us-central1", model: "llm", output: "text", nativeOnly: true, remember: false };
+    try { return { ...d, ...JSON.parse(localStorage.getItem("pt_google_cloud") || "{}") }; } catch (_) { return d; }
+  });
+  const setGcp = (patch) => setGcpState(prev => {
+    const next = { ...prev, ...patch };
+    try {
+      const keep = next.remember ? next : { ...next, apiKey: "", saJson: "", token: "" };
+      localStorage.setItem("pt_google_cloud", JSON.stringify(keep));
+    } catch (_) {}
+    return next;
+  });
   const [progress, setProgress]         = useState("");     // "3 / 40" while a tool runs
   const [zipping, setZipping]           = useState(false);
   const [apiKey, setApiKey]             = useState(() => { try { return localStorage.getItem("anthropic_api_key") || ""; } catch (_) { return ""; } });
@@ -3776,16 +3980,6 @@ export default function PDFTools() {
         setResult({multiple:urls});
       }
     }
-  };
-
-  const runRotate = async () => {
-    const {PDFDocument,degrees}=pdfLib;
-    const doc=await PDFDocument.load(await readBytes(files[0]));
-    const ang=parseInt(options.rotation);
-    parsePageRanges(options.pages,doc.getPageCount()).forEach(i=>{
-      const p=doc.getPage(i); p.setRotation(degrees((p.getRotation().angle+ang)%360));
-    });
-    triggerDownload(await doc.save(), finalName());
   };
 
   // ── Images → PDF ──
@@ -4048,29 +4242,71 @@ export default function PDFTools() {
   // Free, keyless translation via Google's public endpoint. No API key needed.
   // The text is split into chunks (the endpoint is GET-only with a URL limit)
   // and translated sequentially, streaming the result in as each chunk lands.
+  // Credentials for Cloud Translation Advanced: service-account JSON (preferred)
+  // or a pasted access token (gcloud auth print-access-token).
+  const gcpAdvancedAuth = async () => {
+    let sa = null;
+    if (gcp.saJson.trim()) {
+      try { sa = JSON.parse(gcp.saJson); } catch (_) { throw new Error("The service-account key is not valid JSON."); }
+      if (!sa.client_email || !sa.private_key) throw new Error("This JSON is not a service-account key (client_email / private_key missing).");
+    }
+    const project = (gcp.project.trim() || (sa && sa.project_id) || "").trim();
+    if (!project) throw new Error("Enter your Google Cloud project ID.");
+    const token = sa ? await gcpAccessToken(sa) : gcp.token.trim();
+    if (!token) throw new Error("Add a service-account key (.json) or an access token for Google Cloud Advanced.");
+    return { token, project, location: gcp.location.trim() || "us-central1", model: gcp.model };
+  };
+
+  // Advanced document translation: the PDF comes back translated, layout kept.
+  const runGooglePdfTranslate = async (fromLang, toLang, runId) => {
+    const sl = options.translateFrom || "en", tl = options.translateTo || "tr";
+    const bytes = new Uint8Array(await readBytes(files[0]));
+    if (bytes.length > 20 * 1024 * 1024) throw new Error("Google translates PDFs up to 20 MB at once — split the PDF first (Split PDF).");
+    const auth = await gcpAdvancedAuth();
+    if (activeRunRef.current !== runId) return;
+    setProgress("Google is translating the document…");
+    const out = await gcpTranslatePdf(auth, bytes, sl, tl, gcp.nativeOnly);
+    if (activeRunRef.current !== runId) return;
+    const name = `${files[0].name.replace(/\.pdf$/i, "")}_${tl}.pdf`;
+    setResult({ url: URL.createObjectURL(new Blob([out], { type: "application/pdf" })), filename: name, from: fromLang, to: toLang });
+  };
+
   const runGoogleTranslate = async (extracted, fromLang, toLang, runId) => {
     const sl = options.translateFrom || "en";
     const tl = options.translateTo || "tr";
 
-    // Group paragraphs into ~1200-char chunks to stay under the URL length limit.
+    const mode = gcp.mode || "free";
+    // Free endpoint is GET-only (URL length limit) → small chunks; the Cloud APIs take larger ones.
+    const LIMIT = mode === "free" ? 1200 : 5000;
     const paras = extracted.split(/\n\n+/);
     const chunks = [];
     let cur = "";
     for (const p of paras) {
-      if (cur && (cur.length + p.length + 2) > 1200) { chunks.push(cur); cur = p; }
+      if (cur && (cur.length + p.length + 2) > LIMIT) { chunks.push(cur); cur = p; }
       else cur = cur ? cur + "\n\n" + p : p;
     }
     if (cur) chunks.push(cur);
 
+    const adv = mode === "advanced" ? await gcpAdvancedAuth() : null;
     let translated = "";
-    for (const chunk of chunks) {
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const chunk = chunks[ci];
       if (activeRunRef.current !== runId) return;
-      const url = "https://translate.googleapis.com/translate_a/single?client=gtx"
-        + `&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(chunk)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Google Translate returned ${res.status}. Try again, or use fewer pages.`);
-      const data = await res.json();
-      const piece = (data?.[0] || []).map(seg => seg?.[0] || "").join("");
+      setProgress(`${ci + 1} / ${chunks.length}`);
+      let piece;
+      if (mode === "basic") {
+        if (!gcp.apiKey.trim()) throw new Error("Enter your Google Cloud API key (Cloud Translation Basic).");
+        piece = await gcpTranslateBasic(gcp.apiKey.trim(), chunk, sl, tl);
+      } else if (mode === "advanced") {
+        piece = await gcpTranslateAdvanced(adv, chunk, sl, tl);
+      } else {
+        const url = "https://translate.googleapis.com/translate_a/single?client=gtx"
+          + `&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(chunk)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Google Translate returned ${res.status}. Try again, or use fewer pages.`);
+        const data = await res.json();
+        piece = (data?.[0] || []).map(seg => seg?.[0] || "").join("");
+      }
       translated += (translated ? "\n\n" : "") + piece.trim();
       if (activeRunRef.current === runId) setResult(prev => ({ ...prev, preview: translated }));
     }
@@ -4084,6 +4320,13 @@ export default function PDFTools() {
   };
 
   const runTranslate = async (runId) => {
+    if (options.translateEngine === "google" && gcp.mode === "advanced" && gcp.output === "pdf") {
+      const fromLang = LANGUAGES.find(l => l.code === options.translateFrom)?.label || "English";
+      const toLang   = LANGUAGES.find(l => l.code === options.translateTo)?.label   || "Turkish";
+      try { await runGooglePdfTranslate(fromLang, toLang, runId); }
+      catch (e) { if (activeRunRef.current === runId) { setError("Google Cloud error: " + e.message); setResult(null); } }
+      return;
+    }
     // Step 1: load pdf.js if not already loaded for this component instance
     const getPdfJs = () => new Promise((resolve, reject) => {
       const WORKER = "./vendor/pdf.worker.min.js";
@@ -4379,7 +4622,6 @@ export default function PDFTools() {
     try {
       if      (activeTool === "merge")     await runMerge();
       else if (activeTool === "split")     await runSplit();
-      else if (activeTool === "rotate")    await runRotate();
       else if (activeTool === "img2pdf")   await runImg2Pdf();
       else if (activeTool === "pdf2img")   await runPdf2Img();
       else if (activeTool === "word2pdf")  await runWord2Pdf();
@@ -4564,7 +4806,7 @@ export default function PDFTools() {
                   <div style={{ display:"flex", gap:"8px" }}>
                     {[
                       { id:"claude", label:"Claude AI", note:"Best quality · needs API key" },
-                      { id:"google", label:"Google Translate", note:"Free · no key needed" },
+                      { id:"google", label:"Google Translate", note:"Free, or Google Cloud Basic / Advanced" },
                     ].map(m=>(
                       <button key={m.id} onClick={()=>setOptions(o=>({...o,translateEngine:m.id}))} style={{
                         flex:1, textAlign:"left", padding:"9px 12px", borderRadius:"9px", border:"1px solid",
@@ -4578,6 +4820,114 @@ export default function PDFTools() {
                     ))}
                   </div>
                 </div>
+
+                {/* Google: free endpoint, Cloud Basic (API key) or Cloud Advanced (LLM + layout-keeping PDF) */}
+                {options.translateEngine==="google" && (() => {
+                  const seg = (on) => ({ flex:1, textAlign:"left", padding:"8px 11px", borderRadius:"9px", border:`1px solid ${on ? T.accent : T.border}`,
+                    background: on ? T.accentBg : "transparent", cursor:"pointer", fontFamily:"inherit", color:T.text });
+                  const lab = { fontSize:"11px", color:T.faint, marginBottom:"5px" };
+                  const inp = { ...inputStyle, padding:"8px 11px", fontSize:"12.5px" };
+                  let sa = null; try { sa = gcp.saJson ? JSON.parse(gcp.saJson) : null; } catch (_) {}
+                  return (
+                    <div style={{ marginBottom:"14px", background:"rgba(0,0,0,.03)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"11px", padding:"12px 16px", display:"flex", flexDirection:"column", gap:"11px" }}>
+                      <div style={{ fontSize:"10px", letterSpacing:".12em", color:T.faint, textTransform:"uppercase" }}>Google mode</div>
+                      <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+                        {[
+                          { id:"free",     label:"Free",           note:"No key · may be rate-limited" },
+                          { id:"basic",    label:"Cloud Basic",    note:"API key · official, reliable" },
+                          { id:"advanced", label:"Cloud Advanced", note:"Translation LLM · keeps PDF layout" },
+                        ].map(m => (
+                          <button key={m.id} onClick={() => setGcp({ mode: m.id })} style={{ ...seg(gcp.mode === m.id), minWidth:"150px" }}>
+                            <div style={{ fontSize:"12.5px", fontWeight:600, color: gcp.mode === m.id ? T.accent : T.text }}>{m.label}</div>
+                            <div style={{ fontSize:"10.5px", color:T.faint, marginTop:"2px" }}>{m.note}</div>
+                          </button>
+                        ))}
+                      </div>
+                      {gcp.mode === "basic" && (
+                        <div>
+                          <div style={lab}>Google Cloud API key <span style={{ color:T.faintest }}>(Cloud Translation API enabled)</span></div>
+                          <input type="password" value={gcp.apiKey} onChange={e => setGcp({ apiKey: e.target.value })} placeholder="AIza…" style={{ ...inp, fontFamily:T.mono }}/>
+                        </div>
+                      )}
+                      {gcp.mode === "advanced" && (
+                        <>
+                          <div>
+                            <div style={lab}>Service-account key (.json) — role “Cloud Translation API User”</div>
+                            <div style={{ display:"flex", gap:"8px", alignItems:"center", flexWrap:"wrap" }}>
+                              <label style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 12px", borderRadius:"8px", border:`1px solid ${T.border}`, background:T.surface, color:T.text, cursor:"pointer", fontSize:"12px" }}>
+                                <Icon name="file" size={14}/>{sa ? "Replace key…" : "Choose key file…"}
+                                <input type="file" accept=".json,application/json" style={{ display:"none" }} onChange={async e => {
+                                  const f = e.target.files && e.target.files[0]; e.target.value = "";
+                                  if (!f) return;
+                                  const txt = await f.text();
+                                  try { const j = JSON.parse(txt); setGcp({ saJson: txt, project: gcp.project || j.project_id || "" }); setError(""); }
+                                  catch (_) { setError("That file is not a JSON key."); }
+                                }}/>
+                              </label>
+                              {sa ? <span style={{ fontSize:"11.5px", color:T.good }}>✓ {sa.client_email}</span>
+                                  : <span style={{ fontSize:"11px", color:T.faintest }}>or paste an access token below</span>}
+                              {sa && <button onClick={() => setGcp({ saJson: "" })} style={{ background:"none", border:"none", color:T.bad, cursor:"pointer", fontSize:"11.5px" }}>Remove</button>}
+                            </div>
+                          </div>
+                          {!sa && (
+                            <div>
+                              <div style={lab}>Access token <span style={{ color:T.faintest }}>(gcloud auth print-access-token · valid ~1 hour)</span></div>
+                              <input type="password" value={gcp.token} onChange={e => setGcp({ token: e.target.value })} placeholder="ya29.…" style={{ ...inp, fontFamily:T.mono }}/>
+                            </div>
+                          )}
+                          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))", gap:"8px" }}>
+                            <div>
+                              <div style={lab}>Project ID</div>
+                              <input value={gcp.project} onChange={e => setGcp({ project: e.target.value })} placeholder={sa?.project_id || "my-project"} style={{ ...inp, fontFamily:T.mono }}/>
+                            </div>
+                            <div>
+                              <div style={lab}>Location</div>
+                              <input value={gcp.location} onChange={e => setGcp({ location: e.target.value })} placeholder="us-central1" style={{ ...inp, fontFamily:T.mono }}/>
+                            </div>
+                          </div>
+                          <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+                            <button onClick={() => setGcp({ output: "pdf" })} style={{ ...seg(gcp.output === "pdf"), minWidth:"180px" }}>
+                              <div style={{ fontSize:"12.5px", fontWeight:600, color: gcp.output === "pdf" ? T.accent : T.text }}>Translated PDF</div>
+                              <div style={{ fontSize:"10.5px", color:T.faint, marginTop:"2px" }}>Same layout, images & fonts · ≤ 20 MB</div>
+                            </button>
+                            <button onClick={() => setGcp({ output: "text" })} style={{ ...seg(gcp.output === "text"), minWidth:"180px" }}>
+                              <div style={{ fontSize:"12.5px", fontWeight:600, color: gcp.output === "text" ? T.accent : T.text }}>Translated text</div>
+                              <div style={{ fontSize:"10.5px", color:T.faint, marginTop:"2px" }}>Readable HTML page, any length</div>
+                            </button>
+                          </div>
+                          {gcp.output === "text" ? (
+                            <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:"12px", color:T.dim }}>
+                              Model
+                              <select value={gcp.model} onChange={e => setGcp({ model: e.target.value })} style={{ ...inp, width:"auto", padding:"6px 8px" }}>
+                                <option value="llm">Translation LLM (best quality)</option>
+                                <option value="nmt">NMT (standard, faster)</option>
+                              </select>
+                            </div>
+                          ) : (
+                            <label style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:"12px", color:T.dim, cursor:"pointer" }}>
+                              <input type="checkbox" checked={gcp.nativeOnly} onChange={e => setGcp({ nativeOnly: e.target.checked })} style={{ accentColor:T.accent }}/>
+                              Text-based PDF (up to 300 pages). Untick for scanned PDFs (up to 20 pages).
+                            </label>
+                          )}
+                        </>
+                      )}
+                      {gcp.mode !== "free" && (
+                        <div style={{ display:"flex", alignItems:"flex-start", gap:"8px", flexWrap:"wrap", justifyContent:"space-between" }}>
+                          <label style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:"11.5px", color:T.dim, cursor:"pointer" }}>
+                            <input type="checkbox" checked={gcp.remember} onChange={e => setGcp({ remember: e.target.checked })} style={{ accentColor:T.accent }}/>
+                            Remember on this computer
+                          </label>
+                          <a href="https://cloud.google.com/translate/docs/setup" target="_blank" rel="noreferrer" style={{ fontSize:"11.5px", color:T.accent }}>Google Cloud setup guide ↗</a>
+                        </div>
+                      )}
+                      {gcp.mode !== "free" && (
+                        <div style={{ fontSize:"10.5px", color:T.faintest, lineHeight:1.5 }}>
+                          Google Cloud bills your project for Cloud Translation (text per character, documents per page). Keys stay on this computer and are only sent to Google.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* API Key — only for the Claude engine. Includes a saved-keys picker. */}
                 {options.translateEngine==="claude" && (
@@ -4700,17 +5050,6 @@ export default function PDFTools() {
                     )}
                     {options.splitMode==="pages"&&<div style={{fontSize:"11px",color:"#B6B5B0"}}>Each page will be saved as a separate PDF file.</div>}
                     {options.splitMode==="halves"&&<div style={{fontSize:"11px",color:"#B6B5B0"}}>Splits the PDF into two equal halves.</div>}
-                  </div>
-                )}
-                {activeTool==="rotate"&&(
-                  <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
-                    <div style={{ color:"#8C8C88", fontSize:"12px" }}>Rotation angle</div>
-                    <div style={{ display:"flex", gap:"8px" }}>
-                      {["90","180","270"].map(deg=>(
-                        <button key={deg} onClick={()=>setOptions(o=>({...o,rotation:deg}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.rotation===deg?"#D81F3F":"rgba(0,0,0,.10)", background:options.rotation===deg?"rgba(216,31,63,.1)":"transparent", color:options.rotation===deg?"#D81F3F":"#8C8C88", cursor:"pointer", fontSize:"12px" }}>{deg}°</button>
-                      ))}
-                    </div>
-                    <input value={options.pages} onChange={e=>setOptions(o=>({...o,pages:e.target.value}))} placeholder="Pages e.g. 1,3 (blank = all)" style={inputStyle}/>
                   </div>
                 )}
                 {activeTool==="translate"&&(
