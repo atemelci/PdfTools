@@ -2,24 +2,24 @@ import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react
 import { flushSync } from "react-dom";
 
 const SIDEBAR_TOOLS = [
-  { id: "editor",    label: "PDF Editor",   icon: "editor",    section: "Tools", desc: "Add text, shapes & redact visually" },
-  { id: "merge",     label: "Merge PDFs",   icon: "merge",     section: "Tools", desc: "Combine multiple PDFs into one" },
-  { id: "split",     label: "Split PDF",    icon: "split",     section: "Tools", desc: "Extract pages or split into parts" },
-  { id: "translate", label: "Translate PDF",icon: "translate", section: "Tools", desc: "Translate PDF text between languages" },
-  { id: "extract",   label: "Extract Text", icon: "extract",   section: "Tools", desc: "Pull text content from PDF" },
-  { id: "img2pdf",   label: "Images → PDF", icon: "img2pdf",   section: "Image Conversion", desc: "Convert/merge JPG, PNG, JPEG into one PDF" },
-  { id: "pdf2img",   label: "PDF → Images", icon: "pdf2img",   section: "Image Conversion", desc: "Export PDF pages as JPG or PNG images" },
-  { id: "word2pdf",  label: "Word → PDF",   icon: "word",      section: "Document Conversion", desc: "Convert DOCX/DOC/ODT to PDF (LibreOffice)" },
-  { id: "pdf2word",  label: "PDF → Word",   icon: "swap",      section: "Document Conversion", desc: "Convert PDF to editable DOCX (LibreOffice)" },
+  { id: "editor",    label: "PDF Editor",   short: "Editor", icon: "editor",    section: "Tools", desc: "Add text, shapes & redact visually" },
+  { id: "merge",     label: "Merge PDFs",   short: "Merge", icon: "merge",     section: "Tools", desc: "Combine multiple PDFs into one" },
+  { id: "split",     label: "Split PDF",    short: "Split", icon: "split",     section: "Tools", desc: "Extract pages or split into parts" },
+  { id: "translate", label: "Translate PDF",short: "Translate", icon: "translate", section: "Tools", desc: "Translate PDF text between languages" },
+  { id: "extract",   label: "Extract Text", short: "Extract", icon: "extract",   section: "Tools", desc: "Pull text content from PDF" },
+  { id: "img2pdf",   label: "Images → PDF", short: "Img → PDF", icon: "img2pdf",   section: "Images", desc: "Convert/merge JPG, PNG, JPEG into one PDF" },
+  { id: "pdf2img",   label: "PDF → Images", short: "PDF → Img", icon: "pdf2img",   section: "Images", desc: "Export PDF pages as JPG or PNG images" },
+  { id: "word2pdf",  label: "Word → PDF",   short: "Word → PDF", icon: "word",      section: "Documents", desc: "Convert DOCX/DOC/ODT to PDF (LibreOffice)" },
+  { id: "pdf2word",  label: "PDF → Word",   short: "PDF → Word", icon: "swap",      section: "Documents", desc: "Convert PDF to editable DOCX (LibreOffice)" },
 ];
 
 const EDIT_MODES = [
   { id: "addText",   label: "Add Text",    icon: "type"   },
   { id: "image",     label: "Add Image",   icon: "image"  },
-  { id: "redact",    label: "Wipe (Out)",  icon: "square" },
+  { id: "redact",    label: "Wipe (Out)",  icon: "eraser" },
   { id: "highlight", label: "Highlight",   icon: "marker" },
   { id: "note",      label: "Comment",     icon: "comment" },
-  { id: "rect",      label: "Markers",     icon: "square" },
+  { id: "rect",      label: "Markers",     icon: "shapes" },
   { id: "sign",      label: "Signature",   icon: "pen"    },
   { id: "select",    label: "Select/Move", icon: "cursor" },
 ];
@@ -104,27 +104,179 @@ const annVisBox = (a) => ((a.rot === 90 || a.rot === 270) && a.w != null
    Paper-white surfaces, ink black, one striking red.
 ─────────────────────────────────────────────── */
 const T = {
-  bg:        "#F4F3EF",   // warm paper workspace
-  surface:   "#FFFFFF",   // white panels / sidebar / cards
-  surface2:  "#F2F1EC",   // raised / inputs (off-white)
-  ink:       "#18181A",   // bold near-black accent element
-  border:    "rgba(0,0,0,.10)",
-  borderUp:  "rgba(0,0,0,.16)",
-  hover:     "rgba(0,0,0,.05)",
-  text:      "#1A1A1C",   // primary ink
-  dim:       "#5C5C5A",   // secondary
-  faint:     "#8C8C88",   // tertiary
-  faintest:  "#B6B5B0",   // caption / disabled
-  accent:    "#D81F3F",   // striking crimson red
-  accentHi:  "#B0182F",   // hover (darker on light)
-  accentBg:  "rgba(216,31,63,.09)",
-  onAccent:  "#FFFFFF",   // text/icons on a filled red surface
-  good:      "#1F8A53",   // success (deep green, legible on white)
-  goodBg:    "rgba(31,138,83,.09)",
-  bad:       "#B01E2E",   // error (deep red, distinct from accent)
-  ui:        "'IBM Plex Sans','Segoe UI',system-ui,sans-serif",
-  mono:      "'IBM Plex Mono','SF Mono',ui-monospace,monospace",
+  bg:        "var(--bg)",          // workspace
+  surface:   "var(--surface)",     // panels / sidebar / cards
+  surface2:  "var(--surface2)",    // raised / inputs
+  ink:       "var(--ink)",         // bold near-black (light) / near-white (dark) element
+  border:    "var(--border)",
+  borderUp:  "var(--border-up)",
+  hover:     "var(--hover)",
+  subtle:    "var(--subtle)",
+  text:      "var(--text)",        // primary ink
+  dim:       "var(--dim)",         // secondary
+  faint:     "var(--faint)",       // tertiary
+  faintest:  "var(--faintest)",    // caption / disabled
+  accent:    "var(--accent)",      // theme colour
+  accentHi:  "var(--accent-hi)",   // hover
+  accentBg:  "var(--accent-bg)",
+  accentSolid: "var(--accent-solid)", // filled buttons with white text (keeps contrast in dark mode)
+  onAccent:  "#FFFFFF",            // text/icons on a filled accent surface
+  good:      "var(--good)",
+  goodBg:    "var(--good-bg)",
+  goodSolid: "var(--good-solid)",
+  bad:       "var(--bad)",
+  shadow:    "var(--shadow)",
+  shadowLg:  "var(--shadow-lg)",
+  ui:        "var(--font-ui)",
+  mono:      "var(--font-mono)",
 };
+// Font sizes follow the "Text size" setting and the screen size (see --fs).
+const fs = (px) => `calc(${px}px * var(--fs, 1))`;
+
+/* ──────────────────────────────────────────────
+   THEMES — light / dark × accent colours, as CSS variables on <html>
+   (data-theme, data-accent). Every colour in the UI comes from here.
+─────────────────────────────────────────────── */
+const ACCENTS = [
+  { id: "crimson", label: "Crimson", swatch: "#D81F3F" },
+  { id: "violet",  label: "Violet",  swatch: "#7D2AE8" },
+  { id: "ocean",   label: "Ocean",   swatch: "#1769E0" },
+  { id: "teal",    label: "Teal",    swatch: "#00877F" },
+];
+const TEXT_SIZES = [
+  { id: "s",  label: "Small",       scale: 0.92 },
+  { id: "m",  label: "Default",     scale: 1 },
+  { id: "l",  label: "Large",       scale: 1.1 },
+  { id: "xl", label: "Extra large", scale: 1.22 },
+];
+const THEME_CSS = `
+:root{
+  --font-ui:'Inter','IBM Plex Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+  --font-mono:'IBM Plex Mono','SF Mono',ui-monospace,Menlo,Consolas,monospace;
+  --fs-auto:1; --fs-user:1; --fs:calc(var(--fs-auto) * var(--fs-user));
+  --radius:10px; --radius-lg:14px;
+  color-scheme:light;
+  --bg:#F4F3EF; --surface:#FFFFFF; --surface2:#F2F1EC; --ink:#18181A; --ink-rgb:0,0,0;
+  --border:rgba(0,0,0,.10); --border-up:rgba(0,0,0,.16); --hover:rgba(0,0,0,.05); --subtle:rgba(0,0,0,.03);
+  --text:#1A1A1C; --dim:#55554F; --faint:#76756E; --faintest:#A7A69F;
+  --good:#1F8A53; --good-rgb:31,138,83; --good-bg:rgba(31,138,83,.09);
+  --bad:#B01E2E; --bad-rgb:176,30,46;
+  --shadow:0 1px 2px rgba(16,16,24,.05),0 1px 4px rgba(16,16,24,.05);
+  --shadow-lg:0 14px 36px rgba(16,16,24,.16),0 2px 6px rgba(16,16,24,.08);
+  --accent:#D81F3F; --accent-hi:#B0182F; --accent-rgb:216,31,63;
+  --accent-grad:linear-gradient(135deg,#E9405A 0%,#C8143A 100%);
+  --accent-bg:rgba(var(--accent-rgb),.09);
+  --accent-solid:#D81F3F; --good-solid:#1F8A53;
+}
+:root[data-accent="violet"]{ --accent-solid:#7D2AE8; --accent:#7D2AE8; --accent-hi:#6720C6; --accent-rgb:125,42,232; --accent-grad:linear-gradient(135deg,#00B8C4 0%,#7D2AE8 100%); }
+:root[data-accent="ocean"] { --accent-solid:#1769E0; --accent:#1769E0; --accent-hi:#0F55BC; --accent-rgb:23,105,224; --accent-grad:linear-gradient(135deg,#3D8CFF 0%,#1452C4 100%); }
+:root[data-accent="teal"]  { --accent-solid:#00877F; --accent:#00877F; --accent-hi:#006E68; --accent-rgb:0,135,127; --accent-grad:linear-gradient(135deg,#17BDAE 0%,#00776F 100%); }
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111215; --surface:#1B1C20; --surface2:#24252B; --ink:#EDEDEA; --ink-rgb:255,255,255;
+  --border:rgba(255,255,255,.10); --border-up:rgba(255,255,255,.17); --hover:rgba(255,255,255,.07); --subtle:rgba(255,255,255,.04);
+  --text:#EDEDEA; --dim:#BAB9B3; --faint:#8F8E88; --faintest:#66655F;
+  --good:#45C483; --good-rgb:69,196,131; --good-bg:rgba(69,196,131,.14);
+  --bad:#FF6B6B; --bad-rgb:255,107,107;
+  --shadow:0 1px 2px rgba(0,0,0,.45);
+  --shadow-lg:0 18px 44px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.4);
+  --accent:#FF5470; --accent-hi:#FF7A90; --accent-rgb:255,84,112;
+  --accent-bg:rgba(var(--accent-rgb),.15);
+}
+:root[data-theme="dark"][data-accent="violet"]{ --accent:#A77BFF; --accent-hi:#BE9DFF; --accent-rgb:167,123,255; }
+:root[data-theme="dark"][data-accent="ocean"] { --accent:#5B9CFF; --accent-hi:#80B3FF; --accent-rgb:91,156,255; }
+:root[data-theme="dark"][data-accent="teal"]  { --accent:#2CCBBF; --accent-hi:#5ADBD1; --accent-rgb:44,203,191; }
+/* Type follows the screen: a touch larger on big monitors and phones */
+@media (min-width:1800px){ :root{ --fs-auto:1.06 } }
+@media (min-width:2400px){ :root{ --fs-auto:1.14 } }
+@media (max-width:640px) { :root{ --fs-auto:1.04 } }
+html,body{ background:var(--bg); color:var(--text); }
+.pt-app{ height:100vh; height:100dvh }
+*{ box-sizing:border-box }
+::selection{ background:rgba(var(--accent-rgb),.22) }
+::-webkit-scrollbar{ width:10px; height:10px }
+::-webkit-scrollbar-thumb{ background:rgba(var(--ink-rgb),.16); border-radius:10px; border:3px solid transparent; background-clip:padding-box }
+::-webkit-scrollbar-thumb:hover{ background-color:rgba(var(--ink-rgb),.28) }
+::-webkit-scrollbar-track{ background:transparent }
+select,input,textarea{ transition:border-color .2s, box-shadow .2s; color:var(--text) }
+select:focus,input:focus,textarea:focus{ border-color:var(--accent)!important; outline:none; box-shadow:0 0 0 3px rgba(var(--accent-rgb),.14) }
+option,optgroup{ background:var(--surface); color:var(--text) }
+button{ font-family:inherit }
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible{ outline:2px solid var(--accent); outline-offset:2px }
+input::placeholder,textarea::placeholder{ color:var(--faintest) }
+/* Toolbars and buttons (Canva-style: soft, rounded, clear active state) */
+.pt-bar{ display:flex; align-items:center; gap:3px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:5px; box-shadow:var(--shadow) }
+.pt-tool{ display:inline-flex; align-items:center; justify-content:center; gap:7px; height:calc(36px * var(--fs)); min-width:calc(36px * var(--fs)); padding:0 calc(12px * var(--fs));
+  border:none; border-radius:var(--radius); background:transparent; color:var(--dim); font:500 calc(13px * var(--fs))/1 var(--font-ui); cursor:pointer; white-space:nowrap;
+  transition:background .15s,color .15s,box-shadow .15s }
+.pt-tool:hover:not(:disabled){ background:var(--hover); color:var(--text) }
+.pt-tool[data-on="1"]{ background:var(--accent-bg); color:var(--accent); font-weight:600; box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.28) }
+.pt-tool:disabled{ color:var(--faintest); cursor:not-allowed }
+.pt-tool.icon{ padding:0 }
+.pt-tool.danger{ color:var(--bad) } .pt-tool.danger:hover{ background:rgba(var(--bad-rgb),.1); color:var(--bad) }
+.pt-sep{ width:1px; height:calc(22px * var(--fs)); background:var(--border); margin:0 4px; flex-shrink:0 }
+.pt-btn{ display:inline-flex; align-items:center; justify-content:center; gap:7px; height:calc(36px * var(--fs)); padding:0 calc(14px * var(--fs)); border-radius:var(--radius);
+  border:1px solid var(--border-up); background:var(--surface); color:var(--text); font:500 calc(13px * var(--fs))/1 var(--font-ui); cursor:pointer; white-space:nowrap; transition:background .15s,border-color .15s,filter .15s,transform .06s }
+.pt-btn:hover:not(:disabled){ background:var(--hover) }
+.pt-btn:active:not(:disabled){ transform:translateY(1px) }
+.pt-btn:disabled{ opacity:.55; cursor:not-allowed }
+.pt-btn.primary{ background:var(--accent-grad); color:#fff; border:none; font-weight:600; box-shadow:0 1px 2px rgba(var(--accent-rgb),.3),0 6px 16px rgba(var(--accent-rgb),.22) }
+.pt-btn.primary:hover:not(:disabled){ background:var(--accent-grad); filter:brightness(1.07) }
+.pt-btn.lg{ height:calc(44px * var(--fs)); padding:0 calc(20px * var(--fs)); font-size:calc(14px * var(--fs)); border-radius:12px }
+.pt-card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow) }
+.pt-menu{ background:var(--surface); border:1px solid var(--border-up); border-radius:12px; box-shadow:var(--shadow-lg); padding:6px }
+.pt-seg{ display:flex; gap:3px; padding:3px; border-radius:11px; background:var(--subtle); border:1px solid var(--border) }
+.pt-seg > button{ flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; height:calc(32px * var(--fs)); padding:0 10px; border:none; border-radius:8px;
+  background:transparent; color:var(--dim); font:500 calc(12.5px * var(--fs))/1 var(--font-ui); cursor:pointer; white-space:nowrap }
+.pt-seg > button:hover{ color:var(--text) }
+.pt-seg > button[data-on="1"]{ background:var(--surface); color:var(--text); font-weight:600; box-shadow:var(--shadow) }
+/* Sidebar */
+.pt-nav{ display:flex; align-items:center; gap:11px; width:100%; padding:0 12px; height:calc(40px * var(--fs)); border:none; border-radius:var(--radius);
+  background:transparent; color:var(--dim); font:450 calc(13.5px * var(--fs))/1.1 var(--font-ui); cursor:pointer; text-align:left; transition:background .15s,color .15s }
+.pt-nav:hover{ background:var(--hover); color:var(--text) }
+.pt-nav[data-on="1"]{ background:var(--accent-bg); color:var(--text); font-weight:600 }
+.pt-nav .ic{ display:flex; align-items:center; justify-content:center; width:calc(30px * var(--fs)); height:calc(30px * var(--fs)); border-radius:8px; color:var(--faint); flex-shrink:0; transition:background .15s,color .15s }
+.pt-nav[data-on="1"] .ic{ background:var(--accent-grad); color:#fff; box-shadow:0 2px 8px rgba(var(--accent-rgb),.3) }
+.pt-rail{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; width:100%; padding:8px 2px; border:none; border-radius:12px; background:transparent; color:var(--dim);
+  font:500 calc(10.5px * var(--fs))/1.15 var(--font-ui); cursor:pointer; text-align:center; transition:background .15s,color .15s }
+.pt-rail:hover{ background:var(--hover); color:var(--text) }
+.pt-rail .ic{ display:flex; align-items:center; justify-content:center; width:calc(38px * var(--fs)); height:calc(38px * var(--fs)); border-radius:11px; color:var(--faint); transition:background .15s,color .15s }
+.pt-rail[data-on="1"]{ color:var(--text); font-weight:600 }
+.pt-rail[data-on="1"] .ic{ background:var(--accent-grad); color:#fff; box-shadow:0 3px 10px rgba(var(--accent-rgb),.32) }
+@keyframes slideIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes drawerIn{from{transform:translateX(-102%)}to{transform:translateX(0)}}
+@keyframes drawerInR{from{transform:translateX(102%)}to{transform:translateX(0)}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@media (prefers-reduced-motion: reduce){ *{ animation-duration:.01ms!important; transition-duration:.01ms!important } }
+`;
+
+// Viewport width (re-renders on resize) — drives the responsive layout.
+function useViewportWidth() {
+  const [w, setW] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1280));
+  useEffect(() => {
+    let raf = 0;
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setW(window.innerWidth)); };
+    window.addEventListener("resize", on);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", on); };
+  }, []);
+  return w;
+}
+// Width of an element (ResizeObserver).
+function useElementWidth(ref, fallback = 1200) {
+  const [w, setW] = useState(fallback);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setW(el.clientWidth || fallback);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  return w;
+}
 
 /* ──────────────────────────────────────────────
    ICON — monoline SVG set (currentColor, no fill).
@@ -165,6 +317,15 @@ const ICON_PATHS = {
   marker:    '<path d="M4 20h16"/><path d="M14.5 5.5l4 4-8.5 8.5-5 1 1-5Z"/>',
   word:      '<path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V9Z"/><path d="M13 3v6h6"/><path d="M8.3 12.5l1.1 4 1.3-3 1.3 3 1.1-4"/>',
   swap:      '<path d="M7 4 3.5 7.5 7 11"/><path d="M3.5 7.5H16"/><path d="M17 20l3.5-3.5L17 13"/><path d="M20.5 16.5H8"/>',
+  sun:       '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>',
+  moon:      '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
+  monitor:   '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/>',
+  palette:   '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.2" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/>',
+  menu:      '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+  textSize:  '<path d="M3 18 7.5 7l4.5 11M4.6 14.2h5.8"/><path d="M14 18l3-7.5 3 7.5M15 15.6h4"/>',
+  panel:     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  eraser:    '<path d="M8.5 20H20"/><path d="M4.6 15.4 13.9 6.1a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H9.2l-4.6-4.6Z"/><path d="M9.5 10.5l5 5"/>',
+  shapes:    '<circle cx="7.5" cy="7.5" r="4"/><rect x="12.5" y="12.5" width="8" height="8" rx="1.2"/><path d="M17 3.5l3.5 6h-7Z"/>',
 };
 function Icon({ name, size = 18, stroke = 1.75, style }) {
   const d = ICON_PATHS[name];
@@ -172,7 +333,7 @@ function Icon({ name, size = 18, stroke = 1.75, style }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round"
-      style={{ display:"block", flexShrink:0, ...style }}
+      style={{ display:"block", flexShrink:0, width:`calc(${size}px * var(--fs, 1))`, height:`calc(${size}px * var(--fs, 1))`, ...style }}
       dangerouslySetInnerHTML={{ __html: d }} />
   );
 }
@@ -235,19 +396,19 @@ function FileChip({ file, index, total, onRemove, onDragStart, onDragOver, onDro
       onDrop={() => onDrop(index)}
       style={{
         display:"flex", alignItems:"center", gap:"10px",
-        background: isDragOver ? "rgba(216,31,63,.12)" : "rgba(0,0,0,.05)",
-        border:`1px solid ${isDragOver ? "#D81F3F" : "rgba(0,0,0,.12)"}`,
+        background: isDragOver ? "rgba(var(--accent-rgb),.12)" : "rgba(var(--ink-rgb),.05)",
+        border:`1px solid ${isDragOver ? "var(--accent)" : "rgba(var(--ink-rgb),.12)"}`,
         borderRadius:"10px", padding:"10px 14px", cursor:"grab", transition:"all .15s", userSelect:"none",
       }}>
-      <span style={{ color:T.faintest, fontSize:"15px", letterSpacing:"-2px", lineHeight:1 }}>⋮⋮</span>
+      <span style={{ color:T.faintest, fontSize:fs(15), letterSpacing:"-2px", lineHeight:1 }}>⋮⋮</span>
       {isImage && thumb
         ? <img src={thumb} alt="" style={{ width:"30px", height:"30px", objectFit:"cover", borderRadius:"5px", border:`1px solid ${T.borderUp}` }}/>
         : <span style={{ color:T.faint, display:"flex" }}><Icon name="file" size={18}/></span>}
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ color:T.text, fontSize:"13px", fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{file.name}</div>
-        <div style={{ color:T.dim, fontSize:"11px", fontFamily:T.mono }}>{(file.size/1024).toFixed(1)} KB</div>
+        <div style={{ color:T.text, fontSize:fs(13), fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{file.name}</div>
+        <div style={{ color:T.dim, fontSize:fs(11), fontFamily:T.mono }}>{(file.size/1024).toFixed(1)} KB</div>
       </div>
-      <span style={{ color:T.dim, fontSize:"11px", background:"rgba(0,0,0,.05)", padding:"2px 8px", borderRadius:"6px", fontFamily:T.mono }}>{index+1}/{total}</span>
+      <span style={{ color:T.dim, fontSize:fs(11), background:"rgba(var(--ink-rgb),.05)", padding:"2px 8px", borderRadius:"6px", fontFamily:T.mono }}>{index+1}/{total}</span>
       <button onClick={() => onRemove(index)} onMouseDown={e => e.stopPropagation()}
         style={{ display:"flex", background:"none", border:"none", color:T.faint, cursor:"pointer", padding:"2px" }}
         onMouseEnter={e=>e.currentTarget.style.color=T.bad} onMouseLeave={e=>e.currentTarget.style.color=T.faint}><Icon name="close" size={15}/></button>
@@ -288,21 +449,21 @@ function SymbolBar({ onPick }) {
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:"4px", flexWrap:"wrap" }}>
-        <span style={{ fontSize:"11px", color:T.faint, marginRight:"2px" }}>Insert</span>
+        <span style={{ fontSize:fs(11), color:T.faint, marginRight:"2px" }}>Insert</span>
         {NOTE_SYMBOL_GROUPS.map(x => (
           <button key={x.id} type="button" title={x.title} onMouseDown={keep} onClick={() => setGroup(group === x.id ? null : x.id)}
-            style={{ padding:"3px 8px", borderRadius:"6px", border:`1px solid ${group === x.id ? T.accent : T.border}`, background: group === x.id ? T.accentBg : "#fff",
-              color: group === x.id ? T.accent : T.dim, cursor:"pointer", fontSize:"12.5px", fontFamily:"'DejaVu Sans', 'Segoe UI Symbol', 'Times New Roman', serif", lineHeight:1.3 }}>{x.label}</button>
+            style={{ padding:"3px 8px", borderRadius:"6px", border:`1px solid ${group === x.id ? T.accent : T.border}`, background: group === x.id ? T.accentBg : "var(--surface)",
+              color: group === x.id ? T.accent : T.dim, cursor:"pointer", fontSize:fs(12.5), fontFamily:"'DejaVu Sans', 'Segoe UI Symbol', 'Times New Roman', serif", lineHeight:1.3 }}>{x.label}</button>
         ))}
       </div>
       {g && (
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(10, 1fr)", gap:"3px", marginTop:"6px", padding:"6px", border:`1px solid ${T.border}`, borderRadius:"8px", background:"rgba(0,0,0,.02)" }}>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(10, 1fr)", gap:"3px", marginTop:"6px", padding:"6px", border:`1px solid ${T.border}`, borderRadius:"8px", background:"rgba(var(--ink-rgb),.02)" }}>
           {g.chars.map(ch => (
             <button key={ch} type="button" title={`Insert ${ch}`} onMouseDown={keep} onClick={() => onPick(ch)}
-              style={{ height:"24px", display:"flex", alignItems:"center", justifyContent:"center", border:`1px solid ${T.border}`, borderRadius:"5px", background:"#fff",
-                color:T.text, cursor:"pointer", fontSize:"14px", padding:0, fontFamily:"'DejaVu Sans', 'Segoe UI Symbol', 'Cambria Math', 'Times New Roman', serif" }}
+              style={{ height:"24px", display:"flex", alignItems:"center", justifyContent:"center", border:`1px solid ${T.border}`, borderRadius:"5px", background:"var(--surface)",
+                color:T.text, cursor:"pointer", fontSize:fs(14), padding:0, fontFamily:"'DejaVu Sans', 'Segoe UI Symbol', 'Cambria Math', 'Times New Roman', serif" }}
               onMouseEnter={e => { e.currentTarget.style.borderColor = T.accent; e.currentTarget.style.background = T.accentBg; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = T.border; e.currentTarget.style.background = "#fff"; }}>{ch}</button>
+              onMouseLeave={e => { e.currentTarget.style.borderColor = T.border; e.currentTarget.style.background = "var(--surface)"; }}>{ch}</button>
           ))}
         </div>
       )}
@@ -321,16 +482,16 @@ function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
       background:"rgba(0,0,0,.55)", backdropFilter:"blur(2px)", WebkitBackdropFilter:"blur(2px)",
     }} onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
       <div style={{
-        background:"#FFFFFF", border:"1px solid rgba(216,31,63,.4)",
+        background:"var(--surface)", border:"1px solid rgba(var(--accent-rgb),.4)",
         borderRadius:"14px", padding:"24px", width:"420px", boxShadow:"0 24px 60px rgba(0,0,0,.6)",
       }}>
-        <div style={{ fontSize:"13px", color:"#D81F3F", fontWeight:700, letterSpacing:".06em", marginBottom:"16px" }}>
+        <div style={{ fontSize:fs(13), color:"var(--accent)", fontWeight:700, letterSpacing:".06em", marginBottom:"16px" }}>
           ADD TEXT
         </div>
 
-        {/* Live preview */}
+        {/* Live preview — on white, as it will look on the page */}
         <div style={{
-          background:"rgba(0,0,0,.035)", border:"1px solid rgba(0,0,0,.07)",
+          background:"#FFFFFF", border:`1px solid ${T.border}`,
           borderRadius:"8px", padding:"12px 14px", marginBottom:"14px", minHeight:"48px",
           fontFamily: ann.fontFamily, fontSize: ann.fontSize+"px",
           color: ann.color, fontWeight: ann.bold?"bold":"normal",
@@ -338,7 +499,7 @@ function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
           textDecoration: ann.underline?"underline":"none",
           wordBreak:"break-word",
         }}>
-          {textInput || <span style={{ color:"#B6B5B0", fontStyle:"italic", fontSize:"13px", fontFamily:"inherit" }}>Preview…</span>}
+          {textInput || <span style={{ color:"#A7A69F", fontStyle:"italic", fontSize:fs(13), fontFamily:"inherit" }}>Preview…</span>}
         </div>
 
         <textarea
@@ -350,8 +511,8 @@ function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
           placeholder="Type your text here… (Enter to confirm, Shift+Enter for new line)"
           style={{
             width:"100%", padding:"10px 12px", borderRadius:"8px",
-            background:"rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.16)",
-            color:"#1A1A1C", fontSize:"14px", fontFamily:"inherit", outline:"none",
+            background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--ink-rgb),.16)",
+            color:"var(--text)", fontSize:fs(14), fontFamily:"inherit", outline:"none",
             resize:"vertical", lineHeight:1.5, marginBottom:"8px",
           }}
         />
@@ -361,13 +522,13 @@ function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
 
         <div style={{ display:"flex", gap:"8px", justifyContent:"flex-end" }}>
           <button onClick={onCancel} style={{
-            padding:"8px 18px", borderRadius:"8px", border:"1px solid rgba(0,0,0,.12)",
-            background:"transparent", color:"#8C8C88", cursor:"pointer", fontSize:"13px", fontFamily:"inherit",
+            padding:"8px 18px", borderRadius:"8px", border:"1px solid rgba(var(--ink-rgb),.12)",
+            background:"transparent", color:"var(--faint)", cursor:"pointer", fontSize:fs(13), fontFamily:"inherit",
           }}>Cancel</button>
           <button onClick={onConfirm} style={{
             padding:"8px 20px", borderRadius:"8px", border:"none",
-            background:"#D81F3F",
-            color:"#FFFFFF", cursor:"pointer", fontSize:"13px", fontWeight:700, fontFamily:"inherit",
+            background:T.accentSolid,
+            color:"#FFFFFF", cursor:"pointer", fontSize:fs(13), fontWeight:700, fontFamily:"inherit",
           }}>Add Text ↵</button>
         </div>
       </div>
@@ -597,35 +758,35 @@ function SignatureModal({ onConfirm, onCancel }) {
       background:"rgba(0,0,0,.6)", backdropFilter:"blur(2px)", WebkitBackdropFilter:"blur(2px)",
     }} onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
       <div style={{
-        background:"#FFFFFF", border:"1px solid rgba(0,0,0,.12)",
+        background:"var(--surface)", border:"1px solid rgba(var(--ink-rgb),.12)",
         borderRadius:"14px", padding:"22px", width:"460px",
         boxShadow:"0 24px 60px rgba(0,0,0,.7)",
       }}>
         {/* Header */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px" }}>
-          <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:"12px", color:T.accent, fontWeight:600, letterSpacing:".08em" }}><Icon name="pen" size={15}/>SIGNATURE</div>
+          <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:fs(12), color:T.accent, fontWeight:600, letterSpacing:".08em" }}><Icon name="pen" size={15}/>SIGNATURE</div>
           <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
-            <label style={{ fontSize:"11px", color:T.faint }}>Ink</label>
+            <label style={{ fontSize:fs(11), color:T.faint }}>Ink</label>
             <input type="color" value={inkColor} onChange={e => setInkColor(e.target.value)}
               style={{ width:"26px", height:"26px", border:`1px solid ${T.borderUp}`, borderRadius:"5px", background:"none", cursor:"pointer", padding:"2px" }}/>
             {mode === "draw" && <>
-              <label style={{ fontSize:"11px", color:T.faint }}>Width</label>
+              <label style={{ fontSize:fs(11), color:T.faint }}>Width</label>
               <input type="range" min={1} max={7} step={0.5} value={inkWidth} onChange={e => setInkWidth(+e.target.value)}
                 style={{ width:"70px", accentColor:T.accent }}/>
-              <span style={{ fontSize:"11px", color:T.dim, minWidth:"22px", fontFamily:T.mono }}>{inkWidth}px</span>
+              <span style={{ fontSize:fs(11), color:T.dim, minWidth:"22px", fontFamily:T.mono }}>{inkWidth}px</span>
             </>}
           </div>
         </div>
 
         {/* Mode toggle */}
-        <div style={{ display:"flex", gap:"4px", padding:"3px", background:"rgba(0,0,0,.04)", borderRadius:"9px", marginBottom:"12px" }}>
+        <div style={{ display:"flex", gap:"4px", padding:"3px", background:"rgba(var(--ink-rgb),.04)", borderRadius:"9px", marginBottom:"12px" }}>
           {[{id:"draw",label:"Draw",icon:"pen"},{id:"type",label:"Type name",icon:"type"}].map(t => (
             <button key={t.id} onClick={() => setMode(t.id)} style={{
               flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:"7px",
               padding:"8px", borderRadius:"7px", border:"none", cursor:"pointer",
-              background: mode===t.id ? "#FFFFFF" : "transparent",
+              background: mode===t.id ? "var(--surface)" : "transparent",
               color: mode===t.id ? T.text : T.faint,
-              fontSize:"12.5px", fontWeight:600, fontFamily:T.ui,
+              fontSize:fs(12.5), fontWeight:600, fontFamily:T.ui,
               boxShadow: mode===t.id ? "0 1px 2px rgba(0,0,0,.10)" : "none", transition:"all .15s",
             }}><Icon name={t.icon} size={14}/>{t.label}</button>
           ))}
@@ -633,14 +794,14 @@ function SignatureModal({ onConfirm, onCancel }) {
 
         {/* DRAW mode */}
         {mode === "draw" && (
-          <div style={{ position:"relative", borderRadius:"10px", overflow:"hidden", border:`1.5px solid ${T.border}`, marginBottom:"12px", cursor:"crosshair", background:"#fff" }}>
+          <div style={{ position:"relative", borderRadius:"10px", overflow:"hidden", border:`1.5px solid ${T.border}`, marginBottom:"12px", cursor:"crosshair", background:"#FFFFFF" }}>
             <canvas ref={canvasRef}
               style={{ display:"block", width:"100%", height:"190px", touchAction:"none" }}
               onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onMouseLeave={endDraw}
               onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={endDraw}/>
             {!hasStrokes && (
               <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", pointerEvents:"none" }}>
-                <span style={{ fontSize:"13px", color:"rgba(0,0,0,.25)" }}>Draw your signature here</span>
+                <span style={{ fontSize:fs(13), color:"rgba(0,0,0,.3)" }}>Draw your signature here</span>
               </div>
             )}
           </div>
@@ -651,33 +812,33 @@ function SignatureModal({ onConfirm, onCancel }) {
           <div style={{ marginBottom:"12px" }}>
             <div style={{ display:"flex", gap:"8px", marginBottom:"12px" }}>
               <input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="Name"
-                style={{ flex:1, padding:"9px 12px", borderRadius:"8px", background:"rgba(0,0,0,.04)", border:`1px solid ${T.border}`, color:T.text, fontSize:"13px", fontFamily:T.ui, outline:"none" }}/>
+                style={{ flex:1, padding:"9px 12px", borderRadius:"8px", background:"rgba(var(--ink-rgb),.04)", border:`1px solid ${T.border}`, color:T.text, fontSize:fs(13), fontFamily:T.ui, outline:"none" }}/>
               <input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Surname"
-                style={{ flex:1, padding:"9px 12px", borderRadius:"8px", background:"rgba(0,0,0,.04)", border:`1px solid ${T.border}`, color:T.text, fontSize:"13px", fontFamily:T.ui, outline:"none" }}/>
+                style={{ flex:1, padding:"9px 12px", borderRadius:"8px", background:"rgba(var(--ink-rgb),.04)", border:`1px solid ${T.border}`, color:T.text, fontSize:fs(13), fontFamily:T.ui, outline:"none" }}/>
             </div>
 
             {/* Live preview of the selected style */}
-            <div style={{ height:"96px", borderRadius:"10px", border:`1.5px solid ${T.border}`, background:"#fff", display:"flex", alignItems:"center", justifyContent:"center", overflow:"hidden", marginBottom:"12px" }}>
-              <span style={{ fontFamily:sigFont, fontSize:"46px", color:inkColor, lineHeight:1, padding:"0 16px", whiteSpace:"nowrap" }}>
-                {fullName || <span style={{ color:"rgba(0,0,0,.22)" }}>Your signature</span>}
+            <div style={{ height:"96px", borderRadius:"10px", border:`1.5px solid ${T.border}`, background:"#FFFFFF", display:"flex", alignItems:"center", justifyContent:"center", overflow:"hidden", marginBottom:"12px" }}>
+              <span style={{ fontFamily:sigFont, fontSize:fs(46), color:inkColor, lineHeight:1, padding:"0 16px", whiteSpace:"nowrap" }}>
+                {fullName || <span style={{ color:"rgba(0,0,0,.25)" }}>Your signature</span>}
               </span>
             </div>
 
             {/* Style picker */}
-            <div style={{ fontSize:"10px", letterSpacing:".12em", color:T.faint, textTransform:"uppercase", marginBottom:"7px" }}>Signature style</div>
+            <div style={{ fontSize:fs(10), letterSpacing:".12em", color:T.faint, textTransform:"uppercase", marginBottom:"7px" }}>Signature style</div>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"7px", maxHeight:"150px", overflowY:"auto" }}>
               {SIG_FONTS.map(f => (
                 <button key={f.value} onClick={() => setSigFont(f.value)} style={{
                   display:"flex", alignItems:"center", justifyContent:"space-between", gap:"8px",
                   padding:"8px 12px", borderRadius:"8px", cursor:"pointer", textAlign:"left",
                   border:`1px solid ${sigFont===f.value ? T.accent : T.border}`,
-                  background: sigFont===f.value ? T.accentBg : "rgba(0,0,0,.02)",
+                  background: sigFont===f.value ? T.accentBg : "rgba(var(--ink-rgb),.02)",
                   transition:"all .12s", overflow:"hidden",
                 }}>
-                  <span style={{ fontFamily:f.value, fontSize:"22px", color:inkColor, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+                  <span style={{ fontFamily:f.value, fontSize:fs(22), color:inkColor, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
                     {fullName || "Signature"}
                   </span>
-                  <span style={{ fontSize:"9px", letterSpacing:".08em", color:T.faint, textTransform:"uppercase", flexShrink:0 }}>{f.label}</span>
+                  <span style={{ fontSize:fs(9), letterSpacing:".08em", color:T.faint, textTransform:"uppercase", flexShrink:0 }}>{f.label}</span>
                 </button>
               ))}
             </div>
@@ -690,27 +851,27 @@ function SignatureModal({ onConfirm, onCancel }) {
             {mode === "draw" ? <>
               <button onClick={clear} style={{
                 padding:"8px 16px", borderRadius:"8px",
-                border:"1px solid rgba(176,30,46,.3)", background:"rgba(176,30,46,.08)",
-                color:T.bad, cursor:"pointer", fontSize:"13px", fontFamily:T.ui,
+                border:"1px solid rgba(var(--bad-rgb),.3)", background:"rgba(var(--bad-rgb),.08)",
+                color:T.bad, cursor:"pointer", fontSize:fs(13), fontFamily:T.ui,
               }}>Clear</button>
               <button onClick={undoStroke} disabled={!hasStrokes} style={{
                 display:"flex", alignItems:"center", gap:"6px",
                 padding:"8px 14px", borderRadius:"8px", border:`1px solid ${T.border}`,
                 background:"transparent", color: hasStrokes ? T.dim : T.faintest,
-                cursor: hasStrokes ? "pointer" : "not-allowed", fontSize:"13px", fontFamily:T.ui,
+                cursor: hasStrokes ? "pointer" : "not-allowed", fontSize:fs(13), fontFamily:T.ui,
               }}><Icon name="undo" size={14}/>Undo</button>
             </> : (
               <button onClick={() => { setFirstName(""); setLastName(""); }} disabled={!fullName} style={{
                 padding:"8px 16px", borderRadius:"8px",
-                border:"1px solid rgba(176,30,46,.3)", background: fullName ? "rgba(176,30,46,.08)" : "transparent",
-                color: fullName ? T.bad : T.faintest, cursor: fullName ? "pointer" : "not-allowed", fontSize:"13px", fontFamily:T.ui,
+                border:"1px solid rgba(var(--bad-rgb),.3)", background: fullName ? "rgba(var(--bad-rgb),.08)" : "transparent",
+                color: fullName ? T.bad : T.faintest, cursor: fullName ? "pointer" : "not-allowed", fontSize:fs(13), fontFamily:T.ui,
               }}>Clear</button>
             )}
           </div>
           <div style={{ display:"flex", gap:"8px" }}>
             <button onClick={onCancel} style={{
               padding:"8px 16px", borderRadius:"8px", border:`1px solid ${T.border}`,
-              background:"transparent", color:T.faint, cursor:"pointer", fontSize:"13px", fontFamily:T.ui,
+              background:"transparent", color:T.faint, cursor:"pointer", fontSize:fs(13), fontFamily:T.ui,
             }}>Cancel</button>
             {(() => {
               const ready = mode === "draw" ? hasStrokes : !!fullName;
@@ -718,9 +879,9 @@ function SignatureModal({ onConfirm, onCancel }) {
                 <button onClick={mode === "draw" ? confirm : exportTyped} disabled={!ready} style={{
                   display:"flex", alignItems:"center", gap:"7px",
                   padding:"8px 18px", borderRadius:"8px", border:"none",
-                  background: ready ? T.accent : "rgba(0,0,0,.07)",
+                  background: ready ? T.accent : "rgba(var(--ink-rgb),.07)",
                   color: ready ? "#FFFFFF" : T.faintest, cursor: ready ? "pointer" : "not-allowed",
-                  fontSize:"13px", fontWeight:600, fontFamily:T.ui,
+                  fontSize:fs(13), fontWeight:600, fontFamily:T.ui,
                 }}><Icon name="check" size={15}/>Place signature</button>
               );
             })()}
@@ -1170,7 +1331,7 @@ function PDFEditor({ pdfLib }) {
   const [currentPage, setCurrentPage] = useState(0);
   const [docVersion, setDocVersion]   = useState(0);   // bumped each time a new PDF is loaded, forces a re-render of the canvas
   const [scale, setScale]             = useState(1.25);
-  const [zoomMode, setZoomMode]       = useState("custom");   // "custom" | "fitWidth" | "fitPage"
+  const [zoomMode, setZoomMode]       = useState(() => (typeof window !== "undefined" && window.innerWidth < 900 ? "fitWidth" : "custom"));   // "custom" | "fitWidth" | "fitPage" (small screens open fitted to the width)
   const [showZoomMenu, setShowZoomMenu] = useState(false);
   const [showRotMenu, setShowRotMenu]   = useState(false);
   const [zoomText, setZoomText]       = useState(null);       // zoom % being typed, or null
@@ -1183,6 +1344,12 @@ function PDFEditor({ pdfLib }) {
   const [history, setHistory]         = useState([[]]); // stack of annotation snapshots
   const [historyIdx, setHistoryIdx]   = useState(0);
   const historyIdxRef                 = useRef(0);      // mirror of historyIdx for use in closures
+  // Responsive editor: labels and the comments panel adapt to the space available.
+  const edRootRef = useRef(null);
+  const edW = useElementWidth(edRootRef, 1100);
+  const toolLabels = edW >= 1060;          // tool names next to icons
+  const sideLabels = toolLabels ? edW >= 1240 : edW >= 760;   // Undo / Redo / Delete names (dropped first when space is short)
+  const panelInline = edW >= 1000;         // comments panel beside the page (else a slide-over)
   const [selected, setSelected]       = useState(null);
   const [drawing, setDrawing]         = useState(false);
   const [drawStart, setDrawStart]     = useState(null);
@@ -1229,7 +1396,7 @@ function PDFEditor({ pdfLib }) {
   const [resizeData, setResizeData] = useState(null);
 
   // Comments / annotation panel + floating note popup (Adobe-style)
-  const [showComments, setShowComments] = useState(true);
+  const [showComments, setShowComments] = useState(() => typeof window === "undefined" || window.innerWidth >= 1280);
   const [commentSearch, setCommentSearch] = useState("");
   const [activeComment, setActiveComment] = useState(null);   // ann id whose note popup is open
   const [commentPos, setCommentPos]       = useState({ left: 0, top: 0 });
@@ -2524,8 +2691,13 @@ function PDFEditor({ pdfLib }) {
     </g>
   );
 
+  // Option bars under the toolbar (same card look for every tool)
+  const subBar = { display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap", padding:"7px 12px", background:T.surface,
+    border:`1px solid ${T.border}`, borderRadius:"12px", marginBottom:"10px", boxShadow:T.shadow };
+  const subCap = { fontSize:fs(10.5), color:T.faint, letterSpacing:".1em", fontWeight:600, textTransform:"uppercase", marginRight:"4px" };
+
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:"0", height:"100%" }}>
+    <div ref={edRootRef} style={{ display:"flex", flexDirection:"column", gap:"0", height:"100%" }}>
 
       {/* Text modal */}
       {showTextModal && (
@@ -2542,64 +2714,33 @@ function PDFEditor({ pdfLib }) {
         <SignatureModal onConfirm={confirmSig} onCancel={cancelSig} />
       )}
 
-      {/* ── Persistent hint above toolbar ── */}
-      <div style={{ fontSize:"11px", color:"#8C8C88", fontStyle:"italic", marginBottom:"6px" }}>
-        If the uploaded PDF is not visible, try adjusting the Zoom level or navigate between pages using the ◀ ▶ buttons above
-      </div>
-
-      {/* ── Toolbar row 1: mode buttons ── */}
-      <div style={{ display:"flex", alignItems:"center", gap:"6px", padding:"10px 0 8px", flexWrap:"wrap" }}>
+      {/* ── Toolbar: one rounded bar — tools on the left, history on the right.
+             Labels collapse to icons (with tooltips) when the editor is narrow. ── */}
+      <div className="pt-bar" role="toolbar" aria-label="Editing tools" style={{ marginBottom:"10px" }}>
         {EDIT_MODES.map(m => (
-          <button key={m.id} onClick={() => setEditMode(m.id)} title={m.label} style={{
-            display:"flex", alignItems:"center", gap:"7px",
-            padding:"7px 13px", borderRadius:"8px", border:"1px solid",
-            borderColor: editMode===m.id ? T.accent : T.border,
-            background:  editMode===m.id ? T.accentBg : "rgba(0,0,0,.03)",
-            color:       editMode===m.id ? T.accent : T.dim,
-            cursor:"pointer", fontSize:"12.5px", fontWeight:500, fontFamily:T.ui, transition:"all .15s",
-          }}>
-            <Icon name={m.icon} size={15}/>{m.label}
+          <button key={m.id} className={"pt-tool" + (toolLabels ? "" : " icon")} data-on={editMode===m.id ? "1" : "0"}
+            onClick={() => setEditMode(m.id)} title={m.label} aria-label={m.label} aria-pressed={editMode===m.id}>
+            <Icon name={m.icon} size={16}/>{toolLabels && m.label}
           </button>
         ))}
-        <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px" }}>
-          <button onClick={undo} disabled={historyIdx <= 0} title="Undo (Ctrl+Z)" style={{
-            display:"flex", alignItems:"center", gap:"6px", padding:"6px 12px", borderRadius:"8px",
-            border:`1px solid ${T.border}`,
-            background: historyIdx > 0 ? "rgba(0,0,0,.04)" : "transparent",
-            color: historyIdx > 0 ? T.text : T.faintest,
-            cursor: historyIdx > 0 ? "pointer" : "not-allowed",
-            fontSize:"13px", fontFamily:T.ui, transition:"all .15s",
-          }}><Icon name="undo" size={15}/>Undo</button>
-          <button onClick={redo} disabled={historyIdx >= history.length - 1} title="Redo (Ctrl+Y)" style={{
-            display:"flex", alignItems:"center", gap:"6px", padding:"6px 12px", borderRadius:"8px",
-            border:`1px solid ${T.border}`,
-            background: historyIdx < history.length - 1 ? "rgba(0,0,0,.04)" : "transparent",
-            color: historyIdx < history.length - 1 ? T.text : T.faintest,
-            cursor: historyIdx < history.length - 1 ? "pointer" : "not-allowed",
-            fontSize:"13px", fontFamily:T.ui, transition:"all .15s",
-          }}><Icon name="redo" size={15}/>Redo</button>
-          <div style={{ width:"1px", height:"20px", background:T.border, margin:"0 2px" }}/>
+        <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"3px" }}>
           {selected && (
-            <button onClick={deleteSelected} title="Delete selected (Del)" style={{
-              display:"flex", alignItems:"center", gap:"6px", padding:"6px 12px", borderRadius:"8px",
-              border:"1px solid rgba(176,30,46,.3)", background:"rgba(176,30,46,.08)",
-              color:T.bad, cursor:"pointer", fontSize:"12px", fontFamily:T.ui,
-            }}><Icon name="trash" size={14}/>Delete</button>
+            <>
+              <button className={"pt-tool danger" + (sideLabels ? "" : " icon")} onClick={deleteSelected} title="Delete selected (Del)" aria-label="Delete selected"><Icon name="trash" size={16}/>{sideLabels && "Delete"}</button>
+              <span className="pt-sep"/>
+            </>
           )}
-          <div style={{ fontSize:"10px", color:T.faintest, letterSpacing:".05em", fontFamily:T.mono }}>
-            {historyIdx > 0 ? `${historyIdx} action${historyIdx>1?"s":""}` : ""}
-          </div>
+          <button className={"pt-tool" + (sideLabels ? "" : " icon")} onClick={undo} disabled={historyIdx <= 0}
+            title={historyIdx > 0 ? `Undo (Ctrl+Z) — ${historyIdx} step${historyIdx>1?"s":""}` : "Undo (Ctrl+Z)"} aria-label="Undo"><Icon name="undo" size={16}/>{sideLabels && "Undo"}</button>
+          <button className={"pt-tool" + (sideLabels ? "" : " icon")} onClick={redo} disabled={historyIdx >= history.length - 1}
+            title="Redo (Ctrl+Y)" aria-label="Redo"><Icon name="redo" size={16}/>{sideLabels && "Redo"}</button>
         </div>
       </div>
 
       {/* ── Toolbar row 2: text formatting (only for addText mode) ── */}
       {editMode === "addText" && (
-        <div style={{
-          display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap",
-          padding:"8px 12px", background:"rgba(216,31,63,.05)",
-          border:"1px solid rgba(216,31,63,.15)", borderRadius:"10px", marginBottom:"8px",
-        }}>
-          <span style={{ fontSize:"11px", color:"#D81F3F", letterSpacing:".08em", fontWeight:700, marginRight:"4px" }}>TEXT OPTIONS</span>
+        <div style={subBar}>
+          <span style={subCap}>Text</span>
 
           {/* Font family */}
           <select value={fontFamily} onChange={e => setFontFamily(e.target.value)}
@@ -2622,33 +2763,33 @@ function PDFEditor({ pdfLib }) {
           {/* Bold */}
           <button onClick={() => setBold(b => !b)} title="Bold" style={{
             ...miniInput, width:"34px", fontWeight:700, textAlign:"center", padding:"6px 0", cursor:"pointer",
-            borderColor: bold ? "#D81F3F" : "rgba(0,0,0,.12)",
-            background:  bold ? "rgba(216,31,63,.2)" : "rgba(0,0,0,.04)",
-            color:       bold ? "#D81F3F" : "#5C5C5A",
+            borderColor: bold ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+            background:  bold ? "rgba(var(--accent-rgb),.2)" : "rgba(var(--ink-rgb),.04)",
+            color:       bold ? "var(--accent)" : "var(--dim)",
           }}>B</button>
 
           {/* Italic */}
           <button onClick={() => setItalic(i => !i)} title="Italic" style={{
             ...miniInput, width:"34px", fontStyle:"italic", textAlign:"center", padding:"6px 0", cursor:"pointer",
-            borderColor: italic ? "#D81F3F" : "rgba(0,0,0,.12)",
-            background:  italic ? "rgba(216,31,63,.2)" : "rgba(0,0,0,.04)",
-            color:       italic ? "#D81F3F" : "#5C5C5A",
+            borderColor: italic ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+            background:  italic ? "rgba(var(--accent-rgb),.2)" : "rgba(var(--ink-rgb),.04)",
+            color:       italic ? "var(--accent)" : "var(--dim)",
           }}>I</button>
 
           {/* Underline */}
           <button onClick={() => setUnderline(u => !u)} title="Underline" style={{
             ...miniInput, width:"34px", textDecoration:"underline", textAlign:"center", padding:"6px 0", cursor:"pointer",
-            borderColor: underline ? "#D81F3F" : "rgba(0,0,0,.12)",
-            background:  underline ? "rgba(216,31,63,.2)" : "rgba(0,0,0,.04)",
-            color:       underline ? "#D81F3F" : "#5C5C5A",
+            borderColor: underline ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+            background:  underline ? "rgba(var(--accent-rgb),.2)" : "rgba(var(--ink-rgb),.04)",
+            color:       underline ? "var(--accent)" : "var(--dim)",
           }}>U</button>
 
           {/* Color */}
           <div style={{ display:"flex", alignItems:"center", gap:"5px" }}>
-            <span style={{ fontSize:"12px", color:"#8C8C88" }}>Color</span>
+            <span style={{ fontSize:fs(12), color:"var(--faint)" }}>Color</span>
             <input type="color" value={fontColor} onChange={e => setFontColor(e.target.value)}
-              style={{ width:"30px", height:"30px", border:"1px solid rgba(0,0,0,.16)", borderRadius:"6px", background:"none", cursor:"pointer", padding:"2px" }} />
-            <span style={{ fontSize:"12px", color:"#B6B5B0", fontFamily:"monospace" }}>{fontColor}</span>
+              style={{ width:"30px", height:"30px", border:"1px solid rgba(var(--ink-rgb),.16)", borderRadius:"6px", background:"none", cursor:"pointer", padding:"2px" }} />
+            <span style={{ fontSize:fs(12), color:"var(--faintest)", fontFamily:"monospace" }}>{fontColor}</span>
           </div>
 
           {/* Preview swatch */}
@@ -2656,8 +2797,8 @@ function PDFEditor({ pdfLib }) {
             marginLeft:"auto", fontFamily, fontSize: Math.min(fontSize,18)+"px",
             fontWeight: bold?"bold":"normal", fontStyle: italic?"italic":"normal",
             textDecoration: underline?"underline":"none",
-            color: fontColor, background:"rgba(0,0,0,.04)",
-            border:"1px solid rgba(0,0,0,.07)", borderRadius:"6px",
+            color: fontColor, background:"#FFFFFF",
+            border:`1px solid ${T.border}`, borderRadius:"8px",
             padding:"4px 10px", whiteSpace:"nowrap",
           }}>
             Aa Preview
@@ -2667,23 +2808,19 @@ function PDFEditor({ pdfLib }) {
 
       {/* ── Toolbar row: Redact options ── */}
       {editMode === "redact" && (
-        <div style={{
-          display:"flex", alignItems:"center", gap:"10px", flexWrap:"wrap",
-          padding:"8px 12px", background:"rgba(176,30,46,.05)",
-          border:"1px solid rgba(176,30,46,.2)", borderRadius:"10px", marginBottom:"8px",
-        }}>
-          <span style={{ fontSize:"11px", color:"#B01E2E", letterSpacing:".08em", fontWeight:700 }}>REDACT OPTIONS</span>
-          <span style={{ fontSize:"12px", color:"#8C8C88" }}>Cover color:</span>
+        <div style={subBar}>
+          <span style={subCap}>Wipe out</span>
+          <span style={{ fontSize:fs(12), color:"var(--faint)" }}>Cover color:</span>
           {[
             { value:"black", label:"Black", desc:"Standard redaction" },
             { value:"white", label:"White", desc:"Invisible cover" },
           ].map(opt => (
             <button key={opt.value} onClick={() => setRedactColor(opt.value)} title={opt.desc} style={{
               padding:"6px 14px", borderRadius:"8px", border:"1px solid",
-              borderColor: redactColor===opt.value ? "#B01E2E" : "rgba(0,0,0,.12)",
-              background:  redactColor===opt.value ? "rgba(176,30,46,.15)" : "rgba(0,0,0,.035)",
-              color:       redactColor===opt.value ? "#B01E2E" : "#8C8C88",
-              cursor:"pointer", fontSize:"12px", fontFamily:"inherit",
+              borderColor: redactColor===opt.value ? "var(--bad)" : "rgba(var(--ink-rgb),.12)",
+              background:  redactColor===opt.value ? "rgba(var(--bad-rgb),.15)" : "rgba(var(--ink-rgb),.035)",
+              color:       redactColor===opt.value ? "var(--bad)" : "var(--faint)",
+              cursor:"pointer", fontSize:fs(12), fontFamily:"inherit",
             }}>{opt.label}</button>
           ))}
 
@@ -2692,12 +2829,8 @@ function PDFEditor({ pdfLib }) {
 
       {/* ── Toolbar row: Highlight options ── */}
       {editMode === "highlight" && (
-        <div style={{
-          display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap",
-          padding:"8px 12px", background:"rgba(255,220,0,.05)",
-          border:"1px solid rgba(255,220,0,.2)", borderRadius:"10px", marginBottom:"8px",
-        }}>
-          <span style={{ fontSize:"11px", color:"#f0e060", letterSpacing:".08em", fontWeight:700 }}>HIGHLIGHT COLOR</span>
+        <div style={subBar}>
+          <span style={subCap}>Highlight</span>
           {[
             { label:"Yellow",  value:"rgba(255,230,0,0.45)"   },
             { label:"Green",   value:"rgba(0,230,100,0.4)"    },
@@ -2707,19 +2840,16 @@ function PDFEditor({ pdfLib }) {
             { label:"Purple",  value:"rgba(160,60,255,0.4)"   },
             { label:"White",   value:"rgba(255,255,255,0.6)"  },
           ].map(opt => (
-            <button key={opt.value} onClick={() => setHighlightColor(opt.value)} style={{
-              padding:"5px 12px", borderRadius:"8px", border:"1px solid",
-              borderColor: highlightColor===opt.value ? "#f0e060" : "rgba(0,0,0,.12)",
-              background:  highlightColor===opt.value ? opt.value : "rgba(0,0,0,.035)",
-              color:       highlightColor===opt.value ? "#fff" : "#5C5C5A",
-              cursor:"pointer", fontSize:"12px", fontFamily:"inherit",
-              fontWeight: highlightColor===opt.value ? 700 : 400,
-              textShadow: highlightColor===opt.value ? "0 1px 3px rgba(0,0,0,.5)" : "none",
-            }}>{opt.label}</button>
+            <button key={opt.value} onClick={() => setHighlightColor(opt.value)} title={opt.label} aria-label={`${opt.label} highlight`} aria-pressed={highlightColor===opt.value} style={{
+              width:"calc(26px * var(--fs))", height:"calc(26px * var(--fs))", borderRadius:"50%", padding:0, cursor:"pointer",
+              border:"none", background: opt.value.replace(/,\s*0?\.\d+\)$/, ",0.9)"),
+              boxShadow: highlightColor===opt.value ? "0 0 0 2px var(--surface), 0 0 0 4px var(--accent)" : "inset 0 0 0 1px rgba(0,0,0,.18)",
+              display:"flex", alignItems:"center", justifyContent:"center", color:"#1a1a1a",
+            }}>{highlightColor===opt.value && <Icon name="check" size={13} stroke={2.4}/>}</button>
           ))}
           {/* Custom color picker */}
           <div style={{ display:"flex", alignItems:"center", gap:"5px", marginLeft:"4px" }}>
-            <span style={{ fontSize:"11px", color:"#8C8C88" }}>Custom:</span>
+            <span style={{ fontSize:fs(11), color:"var(--faint)" }}>Custom:</span>
             <input type="color"
               value={"#" + (highlightColor.match(/\d+/g)||[255,230,0]).slice(0,3).map(n=>parseInt(n).toString(16).padStart(2,"0")).join("")}
               onChange={e => {
@@ -2729,7 +2859,7 @@ function PDFEditor({ pdfLib }) {
                 const b = parseInt(hex.slice(5,7),16);
                 setHighlightColor(`rgba(${r},${g},${b},0.45)`);
               }}
-              style={{ width:"28px", height:"28px", border:"1px solid rgba(0,0,0,.16)", borderRadius:"6px", background:"none", cursor:"pointer", padding:"2px" }}
+              style={{ width:"28px", height:"28px", border:"1px solid rgba(var(--ink-rgb),.16)", borderRadius:"6px", background:"none", cursor:"pointer", padding:"2px" }}
             />
           </div>
         </div>
@@ -2737,91 +2867,87 @@ function PDFEditor({ pdfLib }) {
 
       {/* ── Toolbar row: Shape options ── */}
       {editMode === "rect" && (
-        <div style={{
-          display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap",
-          padding:"8px 12px", background:"rgba(216,31,63,.05)",
-          border:"1px solid rgba(216,31,63,.2)", borderRadius:"10px", marginBottom:"8px",
-        }}>
-          <span style={{ fontSize:"11px", color:"#80b0ff", letterSpacing:".08em", fontWeight:700, marginRight:"4px" }}>SHAPE</span>
+        <div style={subBar}>
+          <span style={subCap}>Shape</span>
 
           {/* Shape picker */}
           <div style={{ display:"flex", flexWrap:"wrap", gap:"5px" }}>
             {SHAPES.map(s => (
               <button key={s.id} onClick={() => setShapeType(s.id)} title={s.label} style={{
-                padding:"5px 10px", borderRadius:"7px", border:"1px solid",
-                borderColor: shapeType===s.id ? "#80b0ff" : "rgba(0,0,0,.12)",
-                background:  shapeType===s.id ? "rgba(216,31,63,.18)" : "rgba(0,0,0,.035)",
-                color:       shapeType===s.id ? "#80b0ff" : "#5C5C5A",
-                cursor:"pointer", fontSize:"14px", fontFamily:"inherit", fontWeight: shapeType===s.id?700:400,
+                padding:"5px 10px", borderRadius:"8px", border:"1px solid",
+                borderColor: shapeType===s.id ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+                background:  shapeType===s.id ? "var(--accent-bg)" : "transparent",
+                color:       shapeType===s.id ? "var(--accent)" : "var(--dim)",
+                cursor:"pointer", fontSize:fs(14), fontFamily:"inherit", fontWeight: shapeType===s.id?700:400,
                 minWidth:"36px", textAlign:"center",
               }}>{s.icon}</button>
             ))}
           </div>
 
-          <div style={{ width:"1px", height:"24px", background:"rgba(0,0,0,.10)", margin:"0 4px" }}/>
+          <div style={{ width:"1px", height:"24px", background:"rgba(var(--ink-rgb),.10)", margin:"0 4px" }}/>
 
           {/* Stroke width */}
           <div style={{ display:"flex", alignItems:"center", gap:"5px" }}>
-            <span style={{ fontSize:"11px", color:"#8C8C88" }}>Width</span>
+            <span style={{ fontSize:fs(11), color:"var(--faint)" }}>Width</span>
             {[1,2,3,5,8].map(w => (
               <button key={w} onClick={() => setStrokeWidth(w)} style={{
-                width:"28px", height:"28px", borderRadius:"6px", border:"1px solid",
-                borderColor: strokeWidth===w ? "#80b0ff" : "rgba(0,0,0,.12)",
-                background:  strokeWidth===w ? "rgba(216,31,63,.18)" : "rgba(0,0,0,.035)",
-                color:       strokeWidth===w ? "#80b0ff" : "#5C5C5A",
-                cursor:"pointer", fontSize:"11px", fontFamily:"inherit", display:"flex", alignItems:"center", justifyContent:"center",
+                width:"calc(28px * var(--fs))", height:"calc(28px * var(--fs))", borderRadius:"8px", border:"1px solid",
+                borderColor: strokeWidth===w ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+                background:  strokeWidth===w ? "var(--accent-bg)" : "transparent",
+                color:       strokeWidth===w ? "var(--accent)" : "var(--dim)",
+                cursor:"pointer", fontSize:fs(11), fontFamily:"inherit", display:"flex", alignItems:"center", justifyContent:"center",
               }}><div style={{ width:`${w*2}px`, height:`${w*2}px`, maxWidth:"16px", maxHeight:"16px", background:"currentColor", borderRadius:"50%" }}/></button>
             ))}
           </div>
 
-          <div style={{ width:"1px", height:"24px", background:"rgba(0,0,0,.10)", margin:"0 4px" }}/>
+          <div style={{ width:"1px", height:"24px", background:"rgba(var(--ink-rgb),.10)", margin:"0 4px" }}/>
 
           {/* Stroke color */}
           <div style={{ display:"flex", alignItems:"center", gap:"5px" }}>
-            <span style={{ fontSize:"11px", color:"#8C8C88" }}>Color</span>
+            <span style={{ fontSize:fs(11), color:"var(--faint)" }}>Color</span>
             <input type="color" value={fontColor} onChange={e => setFontColor(e.target.value)}
-              style={{ width:"28px", height:"28px", border:"1px solid rgba(0,0,0,.16)", borderRadius:"6px", background:"none", cursor:"pointer", padding:"2px" }}/>
+              style={{ width:"28px", height:"28px", border:"1px solid rgba(var(--ink-rgb),.16)", borderRadius:"6px", background:"none", cursor:"pointer", padding:"2px" }}/>
           </div>
 
-          <div style={{ width:"1px", height:"24px", background:"rgba(0,0,0,.10)", margin:"0 4px" }}/>
+          <div style={{ width:"1px", height:"24px", background:"rgba(var(--ink-rgb),.10)", margin:"0 4px" }}/>
 
           {/* Fill toggle */}
           <button onClick={() => setFillShape(f => !f)} style={{
             padding:"5px 12px", borderRadius:"7px", border:"1px solid",
-            borderColor: fillShape ? "#80b0ff" : "rgba(0,0,0,.12)",
-            background:  fillShape ? "rgba(216,31,63,.18)" : "rgba(0,0,0,.035)",
-            color:       fillShape ? "#80b0ff" : "#8C8C88",
-            cursor:"pointer", fontSize:"12px", fontFamily:"inherit",
+            borderColor: fillShape ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+            background:  fillShape ? "rgba(var(--accent-rgb),.18)" : "rgba(var(--ink-rgb),.035)",
+            color:       fillShape ? "var(--accent)" : "var(--faint)",
+            cursor:"pointer", fontSize:fs(12), fontFamily:"inherit",
           }}>{fillShape ? "Filled" : "Outline only"}</button>
 
-          <div style={{ width:"1px", height:"24px", background:"rgba(0,0,0,.10)", margin:"0 4px" }}/>
+          <div style={{ width:"1px", height:"24px", background:"rgba(var(--ink-rgb),.10)", margin:"0 4px" }}/>
 
           {/* Science / Greek symbol picker — a little hidden window of α β γ θ … */}
           <div style={{ position:"relative" }}>
             <button onClick={() => setShowSymbols(s => !s)} title="Insert a Greek / science symbol" style={{
               padding:"5px 12px", borderRadius:"7px", border:"1px solid",
-              borderColor: showSymbols ? "#80b0ff" : "rgba(0,0,0,.12)",
-              background:  showSymbols ? "rgba(216,31,63,.18)" : "rgba(0,0,0,.035)",
-              color:       showSymbols ? "#80b0ff" : "#5C5C5A",
+              borderColor: showSymbols ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+              background:  showSymbols ? "rgba(var(--accent-rgb),.18)" : "rgba(var(--ink-rgb),.035)",
+              color:       showSymbols ? "var(--accent)" : "var(--dim)",
               cursor:"pointer", display:"flex", alignItems:"center", gap:"6px",
-            }}><span style={{ fontSize:"15px", fontFamily:"'Times New Roman', serif" }}>Ω</span><span style={{ fontSize:"11px" }}>Symbols</span></button>
+            }}><span style={{ fontSize:fs(15), fontFamily:"'Times New Roman', serif" }}>Ω</span><span style={{ fontSize:fs(11) }}>Symbols</span></button>
             {showSymbols && (
-              <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, zIndex:40, background:"#fff", border:`1px solid ${T.borderUp}`, borderRadius:"10px", boxShadow:"0 10px 30px rgba(0,0,0,.18)", padding:"10px", width:"252px" }}>
-                <div style={{ fontSize:"10px", letterSpacing:".08em", color:T.faint, textTransform:"uppercase", marginBottom:"8px" }}>Insert symbol</div>
+              <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, zIndex:40, background:"var(--surface)", border:`1px solid ${T.borderUp}`, borderRadius:"10px", boxShadow:"0 10px 30px rgba(0,0,0,.18)", padding:"10px", width:"252px" }}>
+                <div style={{ fontSize:fs(10), letterSpacing:".08em", color:T.faint, textTransform:"uppercase", marginBottom:"8px" }}>Insert symbol</div>
                 <div style={{ display:"grid", gridTemplateColumns:"repeat(8, 1fr)", gap:"4px", maxHeight:"184px", overflowY:"auto" }}>
                   {SCIENCE_SYMBOLS.map(ch => (
                     <button key={ch} onClick={() => insertSymbol(ch)} title={`Insert ${ch}`} style={{
                       height:"28px", display:"flex", alignItems:"center", justifyContent:"center",
-                      border:`1px solid ${T.border}`, borderRadius:"6px", background:"rgba(0,0,0,.02)",
-                      color:T.text, cursor:"pointer", fontSize:"17px", fontFamily:"'Times New Roman', serif",
+                      border:`1px solid ${T.border}`, borderRadius:"6px", background:"rgba(var(--ink-rgb),.02)",
+                      color:T.text, cursor:"pointer", fontSize:fs(17), fontFamily:"'Times New Roman', serif",
                     }}
-                    onMouseEnter={e=>{ e.currentTarget.style.background="rgba(216,31,63,.1)"; e.currentTarget.style.borderColor=T.accent; }}
-                    onMouseLeave={e=>{ e.currentTarget.style.background="rgba(0,0,0,.02)"; e.currentTarget.style.borderColor=T.border; }}>
+                    onMouseEnter={e=>{ e.currentTarget.style.background="rgba(var(--accent-rgb),.1)"; e.currentTarget.style.borderColor=T.accent; }}
+                    onMouseLeave={e=>{ e.currentTarget.style.background="rgba(var(--ink-rgb),.02)"; e.currentTarget.style.borderColor=T.border; }}>
                       {ch}
                     </button>
                   ))}
                 </div>
-                <div style={{ fontSize:"10px", color:T.faintest, marginTop:"8px", lineHeight:1.5 }}>Placed on the page in the current color — drag to position, corner-handles to resize.</div>
+                <div style={{ fontSize:fs(10), color:T.faintest, marginTop:"8px", lineHeight:1.5 }}>Placed on the page in the current color — drag to position, corner-handles to resize.</div>
               </div>
             )}
           </div>
@@ -2833,9 +2959,9 @@ function PDFEditor({ pdfLib }) {
         <div onClick={() => fileInputRef.current.click()}
           onDragOver={e => e.preventDefault()}
           onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f?.type === "application/pdf") loadPDF(f); }}
-          style={{ flex:1, border:`1.5px dashed ${T.borderUp}`, borderRadius:"14px", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", cursor:"pointer", background:"rgba(0,0,0,.02)", gap:"14px" }}>
+          style={{ flex:1, border:`1.5px dashed ${T.borderUp}`, borderRadius:"14px", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", cursor:"pointer", background:T.surface, gap:"14px", minHeight:"260px" }}>
           <div style={{ color:T.faintest }}><Icon name="file" size={38} stroke={1.4}/></div>
-          <div style={{ color:T.dim, fontSize:"14px" }}>
+          <div style={{ color:T.dim, fontSize:fs(14) }}>
             Drop a PDF here, or <span style={{ color:T.accent }}>browse files</span>
           </div>
           <input ref={fileInputRef} type="file" accept=".pdf" style={{ display:"none" }}
@@ -2851,7 +2977,7 @@ function PDFEditor({ pdfLib }) {
       )}
 
       {error && (
-        <div style={{ display:"flex", alignItems:"center", gap:"9px", background:"rgba(176,30,46,.08)", border:"1px solid rgba(176,30,46,.2)", borderRadius:"10px", padding:"12px 16px", color:T.bad, fontSize:"13px" }}><Icon name="alert" size={16}/>{error}</div>
+        <div style={{ display:"flex", alignItems:"center", gap:"9px", background:"rgba(var(--bad-rgb),.08)", border:"1px solid rgba(var(--bad-rgb),.2)", borderRadius:"10px", padding:"12px 16px", color:T.bad, fontSize:fs(13) }}><Icon name="alert" size={16}/>{error}</div>
       )}
 
       {/* Editor area */}
@@ -2860,9 +2986,10 @@ function PDFEditor({ pdfLib }) {
 
           {/* Nav bar */}
           <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap" }}>
-            <button onClick={() => goToPage(currentPage - 1)} disabled={currentPage===0} title="Previous page (PgUp at the top)" style={{ ...navBtn, display:"flex", alignItems:"center", padding:"6px 9px" }}><Icon name="chevL" size={15}/></button>
+            <div role="group" aria-label="Pages" style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:"10px", background:T.surface, height:"calc(34px * var(--fs))", padding:"0 1px" }}>
+            <button className="pt-tool icon" onClick={() => goToPage(currentPage - 1)} disabled={currentPage===0} title="Previous page (PgUp at the top)" aria-label="Previous page" style={{ height:"calc(30px * var(--fs))", minWidth:"calc(30px * var(--fs))", borderRadius:"8px" }}><Icon name="chevL" size={15}/></button>
             {/* Go to page: type a number and press Enter (Acrobat-style) */}
-            <div style={{ display:"flex", alignItems:"center", gap:"6px", minWidth:"86px", justifyContent:"center", fontFamily:T.mono, fontSize:"12.5px", color:T.dim }}>
+            <div style={{ display:"flex", alignItems:"center", gap:"6px", minWidth:"76px", justifyContent:"center", fontFamily:T.mono, fontSize:fs(12.5), color:T.dim }}>
               <input value={pageText ?? String(currentPage + 1)} inputMode="numeric" aria-label="Page number"
                 title="Go to page — type a number and press Enter"
                 onFocus={e => e.target.select()} onMouseUp={e => e.preventDefault()}
@@ -2874,21 +3001,22 @@ function PDFEditor({ pdfLib }) {
                   if (e.key === "ArrowUp")   { e.preventDefault(); goToPage(currentPage - 1); }
                   if (e.key === "ArrowDown") { e.preventDefault(); goToPage(currentPage + 1); }
                 }}
-                style={{ width:`${Math.max(2, String(pageCount).length) + 1.6}ch`, height:"28px", textAlign:"center", border:`1px solid ${T.border}`, borderRadius:"7px",
-                  background:"#fff", color:T.text, fontFamily:T.mono, fontSize:"12.5px", outline:"none", padding:"0 4px" }}/>
+                style={{ width:`${Math.max(2, String(pageCount).length) + 1.6}ch`, height:"calc(26px * var(--fs))", textAlign:"center", border:`1px solid ${T.border}`, borderRadius:"7px",
+                  background:T.subtle, color:T.text, fontFamily:T.mono, fontSize:fs(12.5), outline:"none", padding:"0 4px" }}/>
               <span>/ {pageCount}</span>
             </div>
-            <button onClick={() => goToPage(currentPage + 1)} disabled={currentPage===pageCount-1} title="Next page (PgDn at the bottom)" style={{ ...navBtn, display:"flex", alignItems:"center", padding:"6px 9px" }}><Icon name="chevR" size={15}/></button>
+            <button className="pt-tool icon" onClick={() => goToPage(currentPage + 1)} disabled={currentPage===pageCount-1} title="Next page (PgDn at the bottom)" aria-label="Next page" style={{ height:"calc(30px * var(--fs))", minWidth:"calc(30px * var(--fs))", borderRadius:"8px" }}><Icon name="chevR" size={15}/></button>
+            </div>
             {/* Zoom — Acrobat-style: −  [ 125 % ▾ ]  + */}
-            <div style={{ position:"relative", display:"flex", alignItems:"center", marginLeft:"10px", border:`1px solid ${T.border}`, borderRadius:"8px", background:"#fff", height:"32px" }}>
+            <div role="group" aria-label="Zoom" style={{ position:"relative", display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:"10px", background:T.surface, height:"calc(34px * var(--fs))" }}>
               {(() => {
-                const zb = { display:"flex", alignItems:"center", justifyContent:"center", width:"32px", height:"30px", border:"none", background:"transparent", color:T.dim, cursor:"pointer", padding:0 };
+                const zb = { display:"flex", alignItems:"center", justifyContent:"center", width:"calc(32px * var(--fs))", height:"calc(32px * var(--fs))", border:"none", background:"transparent", color:T.dim, cursor:"pointer", padding:0 };
                 const pct = Math.round(scale * 100);
                 const presets = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
                 return (
                   <>
                     <button onClick={() => zoomStep(-1)} disabled={scale <= ZOOM_MIN + 1e-3} title="Zoom out (Ctrl −)" style={{ ...zb, opacity: scale <= ZOOM_MIN + 1e-3 ? .35 : 1, borderRadius:"7px 0 0 7px" }}
-                      onMouseEnter={e=>e.currentTarget.style.background="rgba(0,0,0,.05)"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="zoomOut" size={17}/></button>
+                      onMouseEnter={e=>e.currentTarget.style.background="rgba(var(--ink-rgb),.05)"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="zoomOut" size={17}/></button>
                     <div style={{ display:"flex", alignItems:"center", height:"100%", borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}` }}>
                       <input value={zoomText ?? `${pct}%`} title="Zoom level — type a value and press Enter"
                         onFocus={e => e.target.select()}
@@ -2899,26 +3027,26 @@ function PDFEditor({ pdfLib }) {
                           if (e.key === "Enter") { const v = parseFloat(String(zoomText).replace(",", ".")); if (v > 0) { setZoomMode("custom"); zoomTo(v / 100); } e.currentTarget.blur(); }
                           if (e.key === "Escape") e.currentTarget.blur();
                         }}
-                        style={{ width:"54px", height:"100%", textAlign:"center", border:"none", outline:"none", background:"transparent", fontFamily:T.mono, fontSize:"12.5px", color:T.text, padding:0 }}/>
+                        style={{ width:"calc(54px * var(--fs))", height:"100%", textAlign:"center", border:"none", outline:"none", boxShadow:"none", background:"transparent", fontFamily:T.mono, fontSize:fs(12.5), color:T.text, padding:0 }}/>
                       <button onClick={() => setShowZoomMenu(v => !v)} title="Zoom presets" style={{ ...zb, width:"22px", color:T.faint }}><Icon name="chevD" size={13}/></button>
                     </div>
                     <button onClick={() => zoomStep(1)} disabled={scale >= ZOOM_MAX - 1e-3} title="Zoom in (Ctrl +)" style={{ ...zb, opacity: scale >= ZOOM_MAX - 1e-3 ? .35 : 1, borderRadius:"0 7px 7px 0" }}
-                      onMouseEnter={e=>e.currentTarget.style.background="rgba(0,0,0,.05)"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="zoomIn" size={17}/></button>
+                      onMouseEnter={e=>e.currentTarget.style.background="rgba(var(--ink-rgb),.05)"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="zoomIn" size={17}/></button>
                     {showZoomMenu && (
                       <>
                         <div onMouseDown={() => setShowZoomMenu(false)} style={{ position:"fixed", inset:0, zIndex:60 }}/>
-                        <div style={{ position:"absolute", top:"calc(100% + 6px)", left:"28px", zIndex:61, minWidth:"170px", background:"#fff", border:`1px solid ${T.borderUp}`, borderRadius:"10px", boxShadow:"0 10px 30px rgba(0,0,0,.18)", padding:"5px", lineHeight:1.2 }}>
+                        <div style={{ position:"absolute", top:"calc(100% + 6px)", left:"28px", zIndex:61, minWidth:"170px", background:"var(--surface)", border:`1px solid ${T.borderUp}`, borderRadius:"10px", boxShadow:"0 10px 30px rgba(0,0,0,.18)", padding:"5px", lineHeight:1.2 }}>
                           {[["fitWidth","Fit width","Ctrl+2"],["fitPage","Fit page","Ctrl+0"]].map(([m, label, kb]) => (
-                            <button key={m} onClick={() => { setShowZoomMenu(false); applyFit(m); }} className="zoom-opt" style={{ display:"flex", alignItems:"center", gap:"8px", width:"100%", padding:"7px 10px", border:"none", borderRadius:"6px", background: zoomMode===m ? T.accentBg : "transparent", color: zoomMode===m ? T.accent : T.text, cursor:"pointer", fontSize:"12.5px", fontFamily:T.ui, textAlign:"left" }}>
-                              {label}<span style={{ marginLeft:"auto", fontSize:"10.5px", color:T.faint, fontFamily:T.mono }}>{kb}</span>
+                            <button key={m} onClick={() => { setShowZoomMenu(false); applyFit(m); }} className="zoom-opt" style={{ display:"flex", alignItems:"center", gap:"8px", width:"100%", padding:"7px 10px", border:"none", borderRadius:"6px", background: zoomMode===m ? T.accentBg : "transparent", color: zoomMode===m ? T.accent : T.text, cursor:"pointer", fontSize:fs(12.5), fontFamily:T.ui, textAlign:"left" }}>
+                              {label}<span style={{ marginLeft:"auto", fontSize:fs(10.5), color:T.faint, fontFamily:T.mono }}>{kb}</span>
                             </button>
                           ))}
                           <div style={{ height:"1px", background:T.border, margin:"4px 2px" }}/>
                           {presets.map(z => {
                             const on = zoomMode === "custom" && Math.abs(scale - z) < 1e-3;
                             return (
-                              <button key={z} onClick={() => { setShowZoomMenu(false); setZoomMode("custom"); zoomTo(z); }} style={{ display:"flex", alignItems:"center", width:"100%", padding:"6px 10px", border:"none", borderRadius:"6px", background: on ? T.accentBg : "transparent", color: on ? T.accent : T.text, cursor:"pointer", fontSize:"12.5px", fontFamily:T.mono, textAlign:"left" }}>
-                                {Math.round(z*100)}%{z === 1 && <span style={{ marginLeft:"auto", fontSize:"10.5px", color:T.faint }}>Ctrl+1</span>}
+                              <button key={z} onClick={() => { setShowZoomMenu(false); setZoomMode("custom"); zoomTo(z); }} style={{ display:"flex", alignItems:"center", width:"100%", padding:"6px 10px", border:"none", borderRadius:"6px", background: on ? T.accentBg : "transparent", color: on ? T.accent : T.text, cursor:"pointer", fontSize:fs(12.5), fontFamily:T.mono, textAlign:"left" }}>
+                                {Math.round(z*100)}%{z === 1 && <span style={{ marginLeft:"auto", fontSize:fs(10.5), color:T.faint }}>Ctrl+1</span>}
                               </button>
                             );
                           })}
@@ -2931,22 +3059,22 @@ function PDFEditor({ pdfLib }) {
             </div>
             {/* Rotate — page view and saved file (Acrobat: View ▸ Rotate / Organize Pages) */}
             {(() => {
-              const zb = { display:"flex", alignItems:"center", justifyContent:"center", width:"32px", height:"30px", border:"none", background:"transparent", color:T.dim, cursor:"pointer", padding:0 };
+              const zb = { display:"flex", alignItems:"center", justifyContent:"center", width:"calc(32px * var(--fs))", height:"calc(32px * var(--fs))", border:"none", background:"transparent", color:T.dim, cursor:"pointer", padding:0 };
               const cur = pageRot[currentPage] || 0;
               const anyRot = Object.keys(pageRot).length > 0;
               const all = Array.from({ length: pageCount }, (_, i) => i);
               const item = (label, onClick, kb, disabled) => (
                 <button key={label} disabled={disabled} onClick={() => { setShowRotMenu(false); onClick(); }} className="zoom-opt"
-                  style={{ display:"flex", alignItems:"center", gap:"8px", width:"100%", padding:"7px 10px", border:"none", borderRadius:"6px", background:"transparent", color: disabled ? T.faintest : T.text, cursor: disabled ? "default" : "pointer", fontSize:"12.5px", fontFamily:T.ui, textAlign:"left" }}>
-                  {label}{kb && <span style={{ marginLeft:"auto", fontSize:"10.5px", color:T.faint, fontFamily:T.mono }}>{kb}</span>}
+                  style={{ display:"flex", alignItems:"center", gap:"8px", width:"100%", padding:"7px 10px", border:"none", borderRadius:"6px", background:"transparent", color: disabled ? T.faintest : T.text, cursor: disabled ? "default" : "pointer", fontSize:fs(12.5), fontFamily:T.ui, textAlign:"left" }}>
+                  {label}{kb && <span style={{ marginLeft:"auto", fontSize:fs(10.5), color:T.faint, fontFamily:T.mono }}>{kb}</span>}
                 </button>
               );
               return (
-                <div role="group" aria-label="Rotate pages" style={{ position:"relative", display:"flex", alignItems:"center", border:`1px solid ${cur ? T.accent : T.border}`, borderRadius:"8px", background:T.surface, height:"32px" }}>
+                <div role="group" aria-label="Rotate pages" style={{ position:"relative", display:"flex", alignItems:"center", border:`1px solid ${cur ? T.accent : T.border}`, borderRadius:"10px", background:T.surface, height:"calc(34px * var(--fs))" }}>
                   <button onClick={() => rotatePages([currentPage], -90)} title="Rotate this page left (Ctrl+Shift+−)" aria-label="Rotate page left" style={{ ...zb, borderRadius:"7px 0 0 7px" }}
                     onMouseEnter={e=>e.currentTarget.style.background=T.hover} onMouseLeave={e=>e.currentTarget.style.background="transparent"}><Icon name="rotateL" size={16}/></button>
                   <button onClick={() => setShowRotMenu(v => !v)} title="Rotate pages — more options" aria-label="Rotate options"
-                    style={{ ...zb, width:"auto", minWidth:"40px", padding:"0 6px", gap:"3px", borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}`, borderRadius:0, fontFamily:T.mono, fontSize:"11.5px", color: cur ? T.accent : T.faint }}>
+                    style={{ ...zb, width:"auto", minWidth:"40px", padding:"0 6px", gap:"3px", borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}`, borderRadius:0, fontFamily:T.mono, fontSize:fs(11.5), color: cur ? T.accent : T.faint }}>
                     {cur ? `${cur}°` : "0°"}<Icon name="chevD" size={12}/>
                   </button>
                   <button onClick={() => rotatePages([currentPage], 90)} title="Rotate this page right (Ctrl+Shift++)" aria-label="Rotate page right" style={{ ...zb, borderRadius:"0 7px 7px 0" }}
@@ -2955,33 +3083,30 @@ function PDFEditor({ pdfLib }) {
                     <>
                       <div onMouseDown={() => setShowRotMenu(false)} style={{ position:"fixed", inset:0, zIndex:60 }}/>
                       <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, zIndex:61, minWidth:"220px", background:T.surface, border:`1px solid ${T.borderUp}`, borderRadius:"10px", boxShadow:"0 10px 30px rgba(0,0,0,.18)", padding:"5px", lineHeight:1.2 }}>
-                        <div style={{ padding:"6px 10px 4px", fontSize:"10.5px", fontWeight:600, letterSpacing:".06em", textTransform:"uppercase", color:T.faint }}>This page</div>
+                        <div style={{ padding:"6px 10px 4px", fontSize:fs(10.5), fontWeight:600, letterSpacing:".06em", textTransform:"uppercase", color:T.faint }}>This page</div>
                         {item("Rotate left 90°", () => rotatePages([currentPage], -90), "Ctrl+Shift+−")}
                         {item("Rotate right 90°", () => rotatePages([currentPage], 90), "Ctrl+Shift++")}
                         {item("Rotate 180°", () => rotatePages([currentPage], 180))}
                         {item("Reset this page", () => rotatePages([currentPage], -cur), null, !cur)}
                         <div style={{ height:"1px", background:T.border, margin:"4px 2px" }}/>
-                        <div style={{ padding:"6px 10px 4px", fontSize:"10.5px", fontWeight:600, letterSpacing:".06em", textTransform:"uppercase", color:T.faint }}>All {pageCount} pages</div>
+                        <div style={{ padding:"6px 10px 4px", fontSize:fs(10.5), fontWeight:600, letterSpacing:".06em", textTransform:"uppercase", color:T.faint }}>All {pageCount} pages</div>
                         {item("Rotate all left 90°", () => rotatePages(all, -90))}
                         {item("Rotate all right 90°", () => rotatePages(all, 90))}
                         {item("Reset all pages", () => rotatePagesBy(Object.fromEntries(Object.entries(pageRotRef.current).map(([i, d]) => [i, -d]))), null, !anyRot)}
-                        <div style={{ padding:"6px 10px 4px", fontSize:"10.5px", color:T.faint, lineHeight:1.45 }}>Rotation is saved into the PDF; comments and edits turn with the page.</div>
+                        <div style={{ padding:"6px 10px 4px", fontSize:fs(10.5), color:T.faint, lineHeight:1.45 }}>Rotation is saved into the PDF; comments and edits turn with the page.</div>
                       </div>
                     </>
                   )}
                 </div>
               );
             })()}
-            <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px" }}>
-              <input value={outputName} onChange={e => setOutputName(e.target.value)}
-                style={{ ...miniInput, width:"120px", fontFamily:T.mono }} placeholder="filename" />
-              <span style={{ color:T.faint, fontSize:"13px", fontFamily:T.mono }}>.pdf</span>
-              <button onClick={savePDF} disabled={saving} style={{
-                display:"flex", alignItems:"center", gap:"7px", padding:"8px 16px", borderRadius:"8px",
-                background: saving?T.accentBg:T.accent,
-                border:"none", cursor:saving?"not-allowed":"pointer",
-                color:saving?T.accent:"#FFFFFF", fontSize:"13px", fontWeight:600, fontFamily:T.ui,
-              }}>
+            <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", minWidth:0 }}>
+              <div style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:"10px", background:T.surface, height:"calc(34px * var(--fs))", padding:"0 10px 0 2px", minWidth:0 }}>
+                <input value={outputName} onChange={e => setOutputName(e.target.value)} aria-label="File name"
+                  style={{ ...miniInput, border:"none", background:"transparent", boxShadow:"none", width: edW < 700 ? "84px" : "130px", fontFamily:T.mono }} placeholder="filename" />
+                <span style={{ color:T.faint, fontSize:fs(12.5), fontFamily:T.mono }}>.pdf</span>
+              </div>
+              <button className="pt-btn primary" onClick={savePDF} disabled={saving} title="Save the edited PDF">
                 {saving ? <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={15}/></span>Saving</> : <><Icon name="download" size={16}/>Save PDF</>}
               </button>
             </div>
@@ -2992,31 +3117,31 @@ function PDFEditor({ pdfLib }) {
             <div style={{
               display:"flex", alignItems:"center", gap:"12px",
               padding:"12px 16px", borderRadius:"10px",
-              background:"rgba(31,138,83,.06)",
-              border:"1px solid rgba(31,138,83,.25)",
+              background:"rgba(var(--good-rgb),.06)",
+              border:"1px solid rgba(var(--good-rgb),.25)",
               animation:"fadeIn .3s",
             }}>
               <span style={{ display:"flex", color:T.good }}><Icon name="check" size={18}/></span>
               <div style={{ flex:1 }}>
-                <div style={{ color:T.good, fontSize:"13px", fontWeight:600 }}>PDF ready</div>
-                <div style={{ color:"#2E7D5B", fontSize:"11px", marginTop:"2px", fontFamily:T.mono }}>{saveResult.filename}</div>
+                <div style={{ color:T.good, fontSize:fs(13), fontWeight:600 }}>PDF ready</div>
+                <div style={{ color:T.good, fontSize:fs(11), marginTop:"2px", fontFamily:T.mono }}>{saveResult.filename}</div>
               </div>
               <a href={saveResult.url} download={saveResult.filename} style={{
                 display:"flex", alignItems:"center", gap:"7px", padding:"8px 16px", borderRadius:"8px",
-                background:T.good,
-                color:"#FFFFFF", fontWeight:600, fontSize:"13px",
+                background:T.goodSolid,
+                color:"#FFFFFF", fontWeight:600, fontSize:fs(13),
                 textDecoration:"none", fontFamily:T.ui,
                 border:"none", cursor:"pointer",
               }}><Icon name="download" size={15}/>Download</a>
               <button onClick={() => setSaveResult(null)} style={{
-                display:"flex", background:"none", border:"none", color:"#2E7D5B",
+                display:"flex", background:"none", border:"none", color:T.good,
                 cursor:"pointer", padding:"2px",
               }}><Icon name="close" size={16}/></button>
             </div>
           )}
 
           {/* Hint */}
-          <div style={{ fontSize:"11px", color:"#B6B5B0", fontStyle:"italic" }}>
+          <div style={{ fontSize:fs(11), color:"var(--faintest)", fontStyle:"italic" }}>
             {editMode==="addText"   && "Click anywhere on the page to open the text editor"}
             {editMode==="redact"    && "Drag to draw a black redaction box (hides content permanently)"}
             {editMode==="note"      && "Click on the page to add a comment (sticky note). Drag a note to move it; hover to read it; add an image inside the note."}
@@ -3030,21 +3155,21 @@ function PDFEditor({ pdfLib }) {
           {/* Image tool — 3-step panel */}
           {editMode === "image" && (
             <div style={{ display:"flex", flexDirection:"column", gap:"10px", padding:"10px 14px",
-              background:"rgba(216,31,63,.05)", border:"1px solid rgba(216,31,63,.2)",
+              background:"rgba(var(--accent-rgb),.05)", border:"1px solid rgba(var(--accent-rgb),.2)",
               borderRadius:"10px", marginBottom:"4px" }}>
 
               {/* Step 1 */}
               <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
                 <span style={{ width:"22px", height:"22px", borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center",
-                  background: imagePlacedPos ? "rgba(100,220,100,.2)" : "rgba(216,31,63,.2)",
-                  border: `1px solid ${imagePlacedPos ? "rgba(100,220,100,.5)" : "rgba(216,31,63,.4)"}`,
-                  fontSize:"11px", fontWeight:700, color: imagePlacedPos ? "#1F8A53" : "#D81F3F", flexShrink:0 }}>1</span>
-                <span style={{ fontSize:"12px", color: imagePlacedPos ? "#1F8A53" : "#D81F3F" }}>
+                  background: imagePlacedPos ? "rgba(100,220,100,.2)" : "rgba(var(--accent-rgb),.2)",
+                  border: `1px solid ${imagePlacedPos ? "rgba(100,220,100,.5)" : "rgba(var(--accent-rgb),.4)"}`,
+                  fontSize:fs(11), fontWeight:700, color: imagePlacedPos ? "var(--good)" : "var(--accent)", flexShrink:0 }}>1</span>
+                <span style={{ fontSize:fs(12), color: imagePlacedPos ? "var(--good)" : "var(--accent)" }}>
                   {imagePlacedPos ? `✓ Position set (${Math.round(imagePlacedPos.x)}, ${Math.round(imagePlacedPos.y)})` : "Click on the PDF page to set position"}
                 </span>
                 {imagePlacedPos && (
                   <button onClick={() => { setImagePlacedPos(null); setImageDataUrl(null); setImageFile(null); setImageNatSize(null); }}
-                    style={{ marginLeft:"auto", background:"none", border:"none", color:"#B01E2E", cursor:"pointer", fontSize:"13px" }}>✕ Reset</button>
+                    style={{ marginLeft:"auto", background:"none", border:"none", color:"var(--bad)", cursor:"pointer", fontSize:fs(13) }}>✕ Reset</button>
                 )}
               </div>
 
@@ -3052,9 +3177,9 @@ function PDFEditor({ pdfLib }) {
               {imagePlacedPos && (
                 <div style={{ display:"flex", alignItems:"center", gap:"10px", flexWrap:"wrap" }}>
                   <span style={{ width:"22px", height:"22px", borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center",
-                    background: imageDataUrl ? "rgba(100,220,100,.2)" : "rgba(216,31,63,.2)",
-                    border: `1px solid ${imageDataUrl ? "rgba(100,220,100,.5)" : "rgba(216,31,63,.4)"}`,
-                    fontSize:"11px", fontWeight:700, color: imageDataUrl ? "#1F8A53" : "#D81F3F", flexShrink:0 }}>2</span>
+                    background: imageDataUrl ? "rgba(100,220,100,.2)" : "rgba(var(--accent-rgb),.2)",
+                    border: `1px solid ${imageDataUrl ? "rgba(100,220,100,.5)" : "rgba(var(--accent-rgb),.4)"}`,
+                    fontSize:fs(11), fontWeight:700, color: imageDataUrl ? "var(--good)" : "var(--accent)", flexShrink:0 }}>2</span>
                   <input ref={imageInputRef} type="file" accept=".jpg,.jpeg,.png,.gif,.webp,image/*"
                     style={{ display:"none" }}
                     onChange={e => {
@@ -3077,16 +3202,16 @@ function PDFEditor({ pdfLib }) {
                       reader.readAsDataURL(f);
                     }}/>
                   {imageDataUrl
-                    ? <><img src={imageDataUrl} alt="preview" style={{ height:"28px", borderRadius:"4px", border:"1px solid rgba(0,0,0,.16)", objectFit:"cover" }}/>
-                        <span style={{ fontSize:"11px", color:"#1F8A53" }}>✓ {imageFile?.name}</span>
-                        {imageNatSize && <span style={{ fontSize:"10px", color:"#B6B5B0" }}>{imageNatSize.w}×{imageNatSize.h}px</span>}
+                    ? <><img src={imageDataUrl} alt="preview" style={{ height:"28px", borderRadius:"4px", border:"1px solid rgba(var(--ink-rgb),.16)", objectFit:"cover" }}/>
+                        <span style={{ fontSize:fs(11), color:"var(--good)" }}>✓ {imageFile?.name}</span>
+                        {imageNatSize && <span style={{ fontSize:fs(10), color:"var(--faintest)" }}>{imageNatSize.w}×{imageNatSize.h}px</span>}
                         <button onClick={() => { setImageDataUrl(null); setImageFile(null); setImageNatSize(null); }}
-                          style={{ background:"none", border:"none", color:"#B01E2E", cursor:"pointer", fontSize:"13px" }}>✕</button>
+                          style={{ background:"none", border:"none", color:"var(--bad)", cursor:"pointer", fontSize:fs(13) }}>✕</button>
                       </>
                     : <button onClick={() => imageInputRef.current.click()} style={{
-                        padding:"5px 14px", borderRadius:"8px", border:"1px solid rgba(216,31,63,.4)",
-                        background:"rgba(216,31,63,.1)", color:"#D81F3F", cursor:"pointer", fontSize:"12px", fontFamily:"inherit" }}>
-                        Choose Image <span style={{ fontSize:"10px", color:"#B6B5B0", marginLeft:"4px" }}>JPG · PNG · GIF · WEBP</span>
+                        padding:"5px 14px", borderRadius:"8px", border:"1px solid rgba(var(--accent-rgb),.4)",
+                        background:"rgba(var(--accent-rgb),.1)", color:"var(--accent)", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit" }}>
+                        Choose Image <span style={{ fontSize:fs(10), color:"var(--faintest)", marginLeft:"4px" }}>JPG · PNG · GIF · WEBP</span>
                       </button>
                   }
                 </div>
@@ -3096,23 +3221,23 @@ function PDFEditor({ pdfLib }) {
               {imagePlacedPos && imageDataUrl && (
                 <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap" }}>
                   <span style={{ width:"22px", height:"22px", borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center",
-                    background:"rgba(216,31,63,.2)", border:"1px solid rgba(216,31,63,.4)",
-                    fontSize:"11px", fontWeight:700, color:"#D81F3F", flexShrink:0 }}>3</span>
-                  <span style={{ fontSize:"12px", color:"#D81F3F" }}>W</span>
+                    background:"rgba(var(--accent-rgb),.2)", border:"1px solid rgba(var(--accent-rgb),.4)",
+                    fontSize:fs(11), fontWeight:700, color:"var(--accent)", flexShrink:0 }}>3</span>
+                  <span style={{ fontSize:fs(12), color:"var(--accent)" }}>W</span>
                   <input type="number" value={imageDispW} min={20} max={1200}
                     onChange={e => { const w=parseInt(e.target.value)||20; setImageDispW(w); if(lockAspect&&imageNatSize) setImageDispH(Math.round(w*imageNatSize.h/imageNatSize.w)); }}
-                    style={{ width:"62px", padding:"4px 6px", borderRadius:"6px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.12)", color:"#1A1A1C", fontSize:"12px", fontFamily:"inherit" }}/>
-                  <span style={{ fontSize:"11px", color:"#B6B5B0" }}>×</span>
-                  <span style={{ fontSize:"12px", color:"#D81F3F" }}>H</span>
+                    style={{ width:"62px", padding:"4px 6px", borderRadius:"6px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--ink-rgb),.12)", color:"var(--text)", fontSize:fs(12), fontFamily:"inherit" }}/>
+                  <span style={{ fontSize:fs(11), color:"var(--faintest)" }}>×</span>
+                  <span style={{ fontSize:fs(12), color:"var(--accent)" }}>H</span>
                   <input type="number" value={imageDispH} min={20} max={1200}
                     onChange={e => { const h=parseInt(e.target.value)||20; setImageDispH(h); if(lockAspect&&imageNatSize) setImageDispW(Math.round(h*imageNatSize.w/imageNatSize.h)); }}
-                    style={{ width:"62px", padding:"4px 6px", borderRadius:"6px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.12)", color:"#1A1A1C", fontSize:"12px", fontFamily:"inherit" }}/>
-                  <label style={{ display:"flex", alignItems:"center", gap:"5px", fontSize:"11px", color:T.dim, cursor:"pointer" }}>
+                    style={{ width:"62px", padding:"4px 6px", borderRadius:"6px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--ink-rgb),.12)", color:"var(--text)", fontSize:fs(12), fontFamily:"inherit" }}/>
+                  <label style={{ display:"flex", alignItems:"center", gap:"5px", fontSize:fs(11), color:T.dim, cursor:"pointer" }}>
                     <input type="checkbox" checked={lockAspect} onChange={e => setLockAspect(e.target.checked)} style={{ accentColor:T.accent }}/>Lock ratio
                   </label>
                   {[0.5,1,1.5,2].map(m => (
                     <button key={m} onClick={() => { const base=Math.min(imageNatSize?.w||200,280); const w=Math.round(base*m); const h=imageNatSize?Math.round(w*imageNatSize.h/imageNatSize.w):Math.round(w*0.75); setImageDispW(w); setImageDispH(h); }}
-                      style={{ padding:"3px 7px", borderRadius:"5px", fontSize:"10px", border:"1px solid rgba(216,31,63,.3)", background:T.accentBg, color:T.accent, cursor:"pointer", fontFamily:T.mono }}>{m}×</button>
+                      style={{ padding:"3px 7px", borderRadius:"5px", fontSize:fs(10), border:"1px solid rgba(var(--accent-rgb),.3)", background:T.accentBg, color:T.accent, cursor:"pointer", fontFamily:T.mono }}>{m}×</button>
                   ))}
                   <button onClick={() => {
                     const newAnn = { id:Date.now(), page:currentPage, type:"image",
@@ -3124,15 +3249,15 @@ function PDFEditor({ pdfLib }) {
                     dragOffRef.current = { x: imageDispW/2, y: imageDispH/2 };
                     setImagePlacedPos(null);
                   }} style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", padding:"6px 15px", borderRadius:"8px", border:"none",
-                    background:T.good, color:"#FFFFFF",
-                    cursor:"pointer", fontSize:"12px", fontWeight:600, fontFamily:T.ui }}>
+                    background:T.goodSolid, color:"#FFFFFF",
+                    cursor:"pointer", fontSize:fs(12), fontWeight:600, fontFamily:T.ui }}>
                     <Icon name="check" size={14}/>Place image
                   </button>
                 </div>
               )}
 
               {/* Tip — placement is not final */}
-              <div style={{ display:"flex", alignItems:"flex-start", gap:"7px", fontSize:"11px", color:T.faint, lineHeight:1.5, paddingTop:"2px" }}>
+              <div style={{ display:"flex", alignItems:"flex-start", gap:"7px", fontSize:fs(11), color:T.faint, lineHeight:1.5, paddingTop:"2px" }}>
                 <span style={{ color:T.accent, display:"flex", marginTop:"1px" }}><Icon name="image" size={13}/></span>
                 <span>When you place your image, you can still change its dimensions or location however you want — select it, then drag the red corner handles to resize or drag the image itself to move it.</span>
               </div>
@@ -3435,16 +3560,16 @@ function PDFEditor({ pdfLib }) {
           {/* Annotation chips */}
           {pageAnnotations.length > 0 && (
             <div style={{ marginTop:"4px" }}>
-              <div style={{ fontSize:"10px", letterSpacing:".1em", color:"#B6B5B0", textTransform:"uppercase", marginBottom:"6px" }}>
+              <div style={{ fontSize:fs(10), letterSpacing:".1em", color:"var(--faintest)", textTransform:"uppercase", marginBottom:"6px" }}>
                 Annotations on page {currentPage+1} ({pageAnnotations.length})
               </div>
               <div style={{ display:"flex", flexWrap:"wrap", gap:"6px" }}>
                 {pageAnnotations.map(ann => (
                   <div key={ann.id} onClick={() => setSelected(ann.id)} style={{
-                    padding:"4px 10px", borderRadius:"6px", fontSize:"11px", cursor:"pointer",
-                    border:`1px solid ${selected===ann.id?"#D81F3F":"rgba(0,0,0,.12)"}`,
-                    background: selected===ann.id?"rgba(216,31,63,.1)":"rgba(0,0,0,.035)",
-                    color: selected===ann.id?"#D81F3F":"#5C5C5A",
+                    padding:"4px 10px", borderRadius:"6px", fontSize:fs(11), cursor:"pointer",
+                    border:`1px solid ${selected===ann.id?"var(--accent)":"rgba(var(--ink-rgb),.12)"}`,
+                    background: selected===ann.id?"rgba(var(--accent-rgb),.1)":"rgba(var(--ink-rgb),.035)",
+                    color: selected===ann.id?"var(--accent)":"var(--dim)",
                   }}>
                     {ann.type==="text" ? `T "${ann.text?.slice(0,18)||"…"}"` : ann.isSignature ? `signature` : ann.type==="image" ? `image` : (ann.type==="note" || ann.type==="sticky") ? `comment` : ann.type}
                   </div>
@@ -3462,26 +3587,26 @@ function PDFEditor({ pdfLib }) {
                   : selAnn.type === "redact" ? "Resize Redaction"
                   : "Resize Shape";
                 return (
-                  <div style={{ marginTop:"12px", padding:"12px 14px", background:"rgba(0,0,0,.03)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"10px" }}>
-                    <div style={{ fontSize:"10px", letterSpacing:".1em", color:selAnn.isSignature?"#D81F3F":"#2E7D5B", textTransform:"uppercase", marginBottom:"10px" }}>
+                  <div style={{ marginTop:"12px", padding:"12px 14px", background:"rgba(var(--ink-rgb),.03)", border:"1px solid rgba(var(--ink-rgb),.07)", borderRadius:"10px" }}>
+                    <div style={{ fontSize:fs(10), letterSpacing:".1em", color:selAnn.isSignature?"var(--accent)":"#2E7D5B", textTransform:"uppercase", marginBottom:"10px" }}>
                       {resizeLabel}
                     </div>
                     <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap" }}>
-                      <label style={{ fontSize:"11px", color:"#8C8C88" }}>W</label>
+                      <label style={{ fontSize:fs(11), color:"var(--faint)" }}>W</label>
                       <input type="number" value={Math.round(selAnn.w)} min={20} max={2000}
                         onChange={e => {
                           const w = parseInt(e.target.value) || 20;
                           setAnnotations(prev => prev.map(a => a.id === selected ? { ...a, w } : a));
                         }}
-                        style={{ width:"64px", padding:"4px 7px", borderRadius:"6px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.12)", color:"#1A1A1C", fontSize:"12px", fontFamily:"inherit" }}/>
-                      <span style={{ fontSize:"11px", color:"#B6B5B0" }}>×</span>
-                      <label style={{ fontSize:"11px", color:"#8C8C88" }}>H</label>
+                        style={{ width:"64px", padding:"4px 7px", borderRadius:"6px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--ink-rgb),.12)", color:"var(--text)", fontSize:fs(12), fontFamily:"inherit" }}/>
+                      <span style={{ fontSize:fs(11), color:"var(--faintest)" }}>×</span>
+                      <label style={{ fontSize:fs(11), color:"var(--faint)" }}>H</label>
                       <input type="number" value={Math.round(selAnn.h)} min={20} max={2000}
                         onChange={e => {
                           const h = parseInt(e.target.value) || 20;
                           setAnnotations(prev => prev.map(a => a.id === selected ? { ...a, h } : a));
                         }}
-                        style={{ width:"64px", padding:"4px 7px", borderRadius:"6px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.12)", color:"#1A1A1C", fontSize:"12px", fontFamily:"inherit" }}/>
+                        style={{ width:"64px", padding:"4px 7px", borderRadius:"6px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--ink-rgb),.12)", color:"var(--text)", fontSize:fs(12), fontFamily:"inherit" }}/>
                       <button onClick={() => {
                         const a = annotations.find(x => x.id === selected);
                         if (!a) return;
@@ -3489,10 +3614,10 @@ function PDFEditor({ pdfLib }) {
                         const w = Math.round(a.w);
                         const h = Math.round(w / ratio);
                         setAnnotations(prev => prev.map(x => x.id === selected ? { ...x, w, h } : x));
-                      }} style={{ padding:"4px 10px", borderRadius:"6px", border:"1px solid rgba(0,0,0,.12)", background:"rgba(0,0,0,.04)", color:"#5C5C5A", cursor:"pointer", fontSize:"10px", fontFamily:"inherit" }}>
+                      }} style={{ padding:"4px 10px", borderRadius:"6px", border:"1px solid rgba(var(--ink-rgb),.12)", background:"rgba(var(--ink-rgb),.04)", color:"var(--dim)", cursor:"pointer", fontSize:fs(10), fontFamily:"inherit" }}>
                         Lock ratio
                       </button>
-                      <button onClick={() => pushHistory([...annotations])} style={{ padding:"4px 10px", borderRadius:"6px", border:"none", background:"rgba(100,200,100,.15)", color:"#1F8A53", cursor:"pointer", fontSize:"10px", fontFamily:"inherit", marginLeft:"auto" }}>
+                      <button onClick={() => pushHistory([...annotations])} style={{ padding:"4px 10px", borderRadius:"6px", border:"none", background:"rgba(100,200,100,.15)", color:"var(--good)", cursor:"pointer", fontSize:fs(10), fontFamily:"inherit", marginLeft:"auto" }}>
                         ✓ Apply
                       </button>
                     </div>
@@ -3521,36 +3646,46 @@ function PDFEditor({ pdfLib }) {
                 if (i < 0) return s;
                 return <>{s.slice(0,i)}<mark style={{ background:"rgba(255,214,0,.55)", color:"inherit", borderRadius:"2px" }}>{s.slice(i, i+q.length)}</mark>{s.slice(i+q.length)}</>;
               };
-              if (!showComments) return (
-                <button onClick={()=>setShowComments(true)} title="Show comments panel" style={{ flexShrink:0, position:"sticky", top:"8px", writingMode:"vertical-rl", padding:"14px 9px", borderRadius:"10px", border:`1px solid ${T.border}`, background:T.surface, color:T.dim, cursor:"pointer", fontSize:"12px", fontWeight:600, fontFamily:T.ui }}>
+              if (!showComments) return panelInline ? (
+                <button onClick={()=>setShowComments(true)} title="Show comments panel" style={{ flexShrink:0, position:"sticky", top:"8px", writingMode:"vertical-rl", padding:"14px 9px", borderRadius:"10px", border:`1px solid ${T.border}`, background:T.surface, color:T.dim, cursor:"pointer", fontSize:fs(12), fontWeight:600, fontFamily:T.ui, boxShadow:T.shadow }}>
                   Comments{all.length?` (${all.length})`:""} ◂
+                </button>
+              ) : (
+                // Narrow window: a floating button opens the panel as a slide-over.
+                <button className="pt-btn" onClick={()=>setShowComments(true)} title="Show comments" aria-label="Show comments"
+                  style={{ position:"fixed", right:"16px", bottom:"16px", zIndex:80, borderRadius:"999px", boxShadow:T.shadowLg, height:"calc(44px * var(--fs))", padding:"0 16px" }}>
+                  <span style={{ color:T.accent, display:"flex" }}><Icon name="comment" size={18}/></span>Comments{all.length ? <span style={{ fontFamily:T.mono, fontSize:fs(11.5), color:T.faint }}>{all.length}</span> : null}
                 </button>
               );
               return (
-                <aside style={{ width:"312px", flexShrink:0, position:"sticky", top:"8px", background:T.surface, border:`1px solid ${T.border}`, borderRadius:"12px", display:"flex", flexDirection:"column", maxHeight:"calc(100vh - 120px)", overflow:"hidden", boxShadow:"0 1px 3px rgba(0,0,0,.05)" }}>
+                <>
+                {!panelInline && <div onMouseDown={() => setShowComments(false)} style={{ position:"fixed", inset:0, zIndex:89, background:"rgba(10,10,14,.32)", animation:"fadeIn .15s" }}/>}
+                <aside aria-label="Comments" style={panelInline
+                  ? { width:"calc(312px * var(--fs))", maxWidth:"34vw", flexShrink:0, position:"sticky", top:"8px", background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", display:"flex", flexDirection:"column", maxHeight:"calc(100vh - 150px)", overflow:"hidden", boxShadow:T.shadow }
+                  : { position:"fixed", top:"10px", right:"10px", bottom:"10px", width:"min(360px, calc(100vw - 20px))", zIndex:90, background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", display:"flex", flexDirection:"column", overflow:"hidden", boxShadow:T.shadowLg, animation:"drawerInR .2s ease-out" }}>
                   <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:"8px", padding:"12px 14px", borderBottom:`1px solid ${T.border}` }}>
                     <span style={{ color:T.accent, display:"flex" }}><Icon name="marker" size={16}/></span>
-                    <div style={{ fontSize:"13px", fontWeight:600, color:T.text }}>Comments</div>
-                    <span style={{ fontSize:"11px", color:T.faint, fontFamily:T.mono, background:"rgba(0,0,0,.05)", borderRadius:"10px", padding:"1px 7px" }}>{all.length}</span>
+                    <div style={{ fontSize:fs(13), fontWeight:600, color:T.text }}>Comments</div>
+                    <span style={{ fontSize:fs(11), color:T.faint, fontFamily:T.mono, background:"rgba(var(--ink-rgb),.05)", borderRadius:"10px", padding:"1px 7px" }}>{all.length}</span>
                     <button onClick={()=>setShowComments(false)} title="Hide panel" style={{ marginLeft:"auto", background:"none", border:"none", color:T.faint, cursor:"pointer", display:"flex" }}><Icon name="chevR" size={16}/></button>
                   </div>
                   <div style={{ flexShrink:0, padding:"10px 12px", borderBottom:`1px solid ${T.border}` }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:"7px", background:"rgba(0,0,0,.04)", border:`1px solid ${T.border}`, borderRadius:"8px", padding:"6px 10px" }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:"7px", background:"rgba(var(--ink-rgb),.04)", border:`1px solid ${T.border}`, borderRadius:"8px", padding:"6px 10px" }}>
                       <span style={{ color:T.faint, display:"flex" }}><Icon name="zoomIn" size={14}/></span>
-                      <input value={commentSearch} onChange={e=>setCommentSearch(e.target.value)} placeholder="Search comments…" style={{ flex:1, minWidth:0, border:"none", background:"none", outline:"none", fontSize:"12px", color:T.text, fontFamily:T.ui }}/>
-                      {commentSearch && <span style={{ fontSize:"10.5px", color:T.faint, fontFamily:T.mono }}>{items.length}</span>}
+                      <input value={commentSearch} onChange={e=>setCommentSearch(e.target.value)} placeholder="Search comments…" style={{ flex:1, minWidth:0, border:"none", background:"none", outline:"none", fontSize:fs(12), color:T.text, fontFamily:T.ui }}/>
+                      {commentSearch && <span style={{ fontSize:fs(10.5), color:T.faint, fontFamily:T.mono }}>{items.length}</span>}
                       {commentSearch && <button onClick={()=>setCommentSearch("")} style={{ background:"none", border:"none", color:T.faint, cursor:"pointer", display:"flex" }}><Icon name="close" size={13}/></button>}
                     </div>
                   </div>
                   <div ref={panelListRef} style={{ flex:"1 1 auto", minHeight:0, overflowY:"auto", padding:"4px 10px 10px" }}>
                     {items.length === 0 && (
-                      <div style={{ padding:"26px 12px", textAlign:"center", color:T.faintest, fontSize:"12px", lineHeight:1.6 }}>
+                      <div style={{ padding:"26px 12px", textAlign:"center", color:T.faintest, fontSize:fs(12), lineHeight:1.6 }}>
                         {all.length ? "No comments match your search." : "No comments yet. Use the Highlight tool, then click its marker to write a note."}
                       </div>
                     )}
                     {groups.map(g => (
                       <div key={g.page} style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
-                        <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:"6px", padding:"10px 2px 0", fontSize:"10.5px", letterSpacing:".08em", textTransform:"uppercase", color:T.faint, fontWeight:600 }}>
+                        <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:"6px", padding:"10px 2px 0", fontSize:fs(10.5), letterSpacing:".08em", textTransform:"uppercase", color:T.faint, fontWeight:600 }}>
                           Page {g.page+1}<span style={{ flex:1, height:"1px", background:T.border }}/><span style={{ fontFamily:T.mono, letterSpacing:0 }}>{g.items.length}</span>
                         </div>
                         {g.items.map(a => {
@@ -3561,21 +3696,21 @@ function PDFEditor({ pdfLib }) {
                           return (
                             <div key={a.id} data-ann={a.id} onClick={()=>goToAnnotation(a)} className="cmt-card" style={{
                               flexShrink:0, position:"relative", border:`1px solid ${sel?T.accent:T.border}`, borderLeft:`4px solid ${bar.replace(/,\s*0?\.\d+\)$/, ",0.95)")}`,
-                              borderRadius:"8px", background: sel?"rgba(216,31,63,.045)":"#fff", cursor:"pointer",
+                              borderRadius:"8px", background: sel?"rgba(var(--accent-rgb),.045)":"var(--surface)", cursor:"pointer",
                               boxShadow: sel ? "0 0 0 3px rgba(216,31,63,.10)" : "0 1px 2px rgba(0,0,0,.04)", transition:"border-color .12s, box-shadow .12s",
                             }}>
                               <div style={{ display:"flex", alignItems:"center", gap:"7px", padding:"8px 10px 4px" }}>
-                                <span style={{ width:"22px", height:"22px", borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(216,31,63,.10)", color:T.accent, fontSize:"10.5px", fontWeight:700 }}>
+                                <span style={{ width:"22px", height:"22px", borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(var(--accent-rgb),.10)", color:T.accent, fontSize:fs(10.5), fontWeight:700 }}>
                                   {(who.trim()[0] || "?").toUpperCase()}
                                 </span>
                                 <div style={{ minWidth:0, flex:1 }}>
-                                  <div style={{ fontSize:"12px", fontWeight:600, color:T.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{markText(who)}</div>
-                                  <div style={{ fontSize:"10.5px", color:T.faint, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{typeLabel(a)}{a.date ? " · " + formatNoteDate(a.date) : ""}</div>
+                                  <div style={{ fontSize:fs(12), fontWeight:600, color:T.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{markText(who)}</div>
+                                  <div style={{ fontSize:fs(10.5), color:T.faint, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{typeLabel(a)}{a.date ? " · " + formatNoteDate(a.date) : ""}</div>
                                 </div>
                                 <button onClick={e=>{ e.stopPropagation(); removeAnnotation(a.id); }} title="Delete comment" className="cmt-del" style={{ flexShrink:0, background:"none", border:"none", color:T.faintest, cursor:"pointer", display:"flex", padding:"3px", borderRadius:"5px" }} onMouseEnter={e=>e.currentTarget.style.color=T.bad} onMouseLeave={e=>e.currentTarget.style.color=T.faintest}><Icon name="trash" size={13}/></button>
                               </div>
                               <div style={{
-                                padding:"2px 10px 9px 39px", fontSize:"12.5px", lineHeight:1.5, color: a.comment ? T.text : T.faintest, fontStyle: a.comment ? "normal" : "italic",
+                                padding:"2px 10px 9px 39px", fontSize:fs(12.5), lineHeight:1.5, color: a.comment ? T.text : T.faintest, fontStyle: a.comment ? "normal" : "italic",
                                 whiteSpace:"pre-wrap", wordBreak:"break-word",
                                 ...(sel ? {} : { display:"-webkit-box", WebkitLineClamp:4, WebkitBoxOrient:"vertical", overflow:"hidden" }),
                               }}>
@@ -3584,7 +3719,7 @@ function PDFEditor({ pdfLib }) {
                               {a.states && a.states.length > 0 && (
                                 <div style={{ margin:"-3px 10px 8px 39px", display:"flex", flexWrap:"wrap", gap:"4px" }}>
                                   {a.states.map((st, si) => (
-                                    <span key={si} style={{ fontSize:"10.5px", padding:"1px 7px", borderRadius:"10px", background:"rgba(31,138,83,.10)", color:T.good, border:"1px solid rgba(31,138,83,.25)" }}>
+                                    <span key={si} style={{ fontSize:fs(10.5), padding:"1px 7px", borderRadius:"10px", background:"rgba(var(--good-rgb),.10)", color:T.good, border:"1px solid rgba(var(--good-rgb),.25)" }}>
                                       ✓ {st.state}{st.author ? ` · ${st.author}` : ""}
                                     </span>
                                   ))}
@@ -3599,9 +3734,9 @@ function PDFEditor({ pdfLib }) {
                               {reps.length > 0 && (
                                 <div style={{ margin:"0 10px 9px 39px", paddingLeft:"9px", borderLeft:`2px solid ${T.border}`, display:"flex", flexDirection:"column", gap:"6px" }}>
                                   {reps.map(r => (
-                                    <div key={r.id} style={{ fontSize:"12px", lineHeight:1.45 }}>
+                                    <div key={r.id} style={{ fontSize:fs(12), lineHeight:1.45 }}>
                                       <span style={{ fontWeight:600, color:T.text }}>{markText(r.author || "Reply")}</span>
-                                      {r.date ? <span style={{ color:T.faint, fontSize:"10.5px" }}> · {formatNoteDate(r.date)}</span> : null}
+                                      {r.date ? <span style={{ color:T.faint, fontSize:fs(10.5) }}> · {formatNoteDate(r.date)}</span> : null}
                                       <div style={{ color:T.dim, whiteSpace:"pre-wrap", wordBreak:"break-word" }}>{r.comment ? markText(r.comment) : <i style={{ color:T.faintest }}>(empty)</i>}</div>
                                     </div>
                                   ))}
@@ -3614,6 +3749,7 @@ function PDFEditor({ pdfLib }) {
                     ))}
                   </div>
                 </aside>
+                </>
               );
             })()}
           </div>{/* end canvas + panel row */}
@@ -3641,33 +3777,33 @@ function PDFEditor({ pdfLib }) {
               const f = [...(e.dataTransfer?.files || [])].find(f => /^image\//.test(f.type));
               if (f) { e.preventDefault(); attachNoteImage(a.id, f); }
             };
-            const chip = (on) => ({ padding:"4px 9px", borderRadius:"6px", border:`1px solid ${on ? T.accent : T.border}`, background: on ? T.accentBg : "#fff", color: on ? T.accent : T.dim, cursor:"pointer", fontSize:"11.5px", fontFamily:T.ui });
-            const ta = { width:"100%", border:`1px solid ${T.border}`, borderRadius:"8px", background:"#fff", padding:"8px 10px", fontSize:"13px", color:T.text, fontFamily:T.ui, outline:"none", resize:"vertical", lineHeight:1.5, boxSizing:"border-box" };
+            const chip = (on) => ({ padding:"4px 9px", borderRadius:"6px", border:`1px solid ${on ? T.accent : T.border}`, background: on ? T.accentBg : "var(--surface)", color: on ? T.accent : T.dim, cursor:"pointer", fontSize:fs(11.5), fontFamily:T.ui });
+            const ta = { width:"100%", border:`1px solid ${T.border}`, borderRadius:"8px", background:"var(--surface)", padding:"8px 10px", fontSize:fs(13), color:T.text, fontFamily:T.ui, outline:"none", resize:"vertical", lineHeight:1.5, boxSizing:"border-box" };
             return (
               <>
                 <div onMouseDown={closeCommentPopup} style={{ position:"fixed", inset:0, zIndex:1190, background:"transparent" }}/>
                 <div ref={popupRef} onMouseDown={e=>e.stopPropagation()} onPaste={onPaste} onDragOver={e=>{ if (isSticky) e.preventDefault(); }} onDrop={onDrop}
-                  style={{ position:"fixed", left:commentPos.left+"px", top:commentPos.top+"px", zIndex:1200, width:"300px", maxHeight:"calc(100vh - 24px)", display:"flex", flexDirection:"column", background:"#fff", border:`1px solid ${T.borderUp}`, borderTop:`4px solid ${bar.replace(/,\s*0?\.\d+\)$/, ",0.95)")}`, borderRadius:"12px", boxShadow:"0 16px 44px rgba(0,0,0,.26)", overflow:"hidden", animation:"fadeIn .12s" }}>
-                  <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:"8px", padding:"9px 12px", borderBottom:`1px solid ${T.border}`, background:"rgba(0,0,0,.02)" }}>
-                    <span style={{ width:"22px", height:"22px", borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(216,31,63,.10)", color:T.accent, fontSize:"10.5px", fontWeight:700 }}>{(who.trim()[0] || "?").toUpperCase()}</span>
+                  style={{ position:"fixed", left:commentPos.left+"px", top:commentPos.top+"px", zIndex:1200, width:"300px", maxHeight:"calc(100vh - 24px)", display:"flex", flexDirection:"column", background:"var(--surface)", border:`1px solid ${T.borderUp}`, borderTop:`4px solid ${bar.replace(/,\s*0?\.\d+\)$/, ",0.95)")}`, borderRadius:"12px", boxShadow:"0 16px 44px rgba(0,0,0,.26)", overflow:"hidden", animation:"fadeIn .12s" }}>
+                  <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:"8px", padding:"9px 12px", borderBottom:`1px solid ${T.border}`, background:"rgba(var(--ink-rgb),.02)" }}>
+                    <span style={{ width:"22px", height:"22px", borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(var(--accent-rgb),.10)", color:T.accent, fontSize:fs(10.5), fontWeight:700 }}>{(who.trim()[0] || "?").toUpperCase()}</span>
                     <div style={{ minWidth:0, flex:1 }}>
-                      <div style={{ fontSize:"12.5px", fontWeight:600, color:T.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{who}</div>
-                      <div style={{ fontSize:"10.5px", color:T.faint }}>{isSticky ? "Sticky note · " : ""}Page {a.page+1}{a.date ? " · " + formatNoteDate(a.date) : ""}</div>
+                      <div style={{ fontSize:fs(12.5), fontWeight:600, color:T.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{who}</div>
+                      <div style={{ fontSize:fs(10.5), color:T.faint }}>{isSticky ? "Sticky note · " : ""}Page {a.page+1}{a.date ? " · " + formatNoteDate(a.date) : ""}</div>
                     </div>
                     <button onClick={closeCommentPopup} title="Close (Esc)" style={{ background:"none", border:"none", color:T.faint, cursor:"pointer", display:"flex" }}><Icon name="close" size={15}/></button>
                   </div>
                   <div style={{ overflowY:"auto", padding:"10px 12px", display:"flex", flexDirection:"column", gap:"10px" }}>
                     {readOnly ? (
-                      <div style={{ fontSize:"13px", lineHeight:1.6, color:T.text, whiteSpace:"pre-wrap", wordBreak:"break-word" }}>
+                      <div style={{ fontSize:fs(13), lineHeight:1.6, color:T.text, whiteSpace:"pre-wrap", wordBreak:"break-word" }}>
                         {a.comment || <span style={{ color:T.faintest, fontStyle:"italic" }}>(empty note)</span>}
-                        <div style={{ marginTop:"6px", fontSize:"10.5px", color:T.faint }}>Text box — its text is part of the page and can't be edited here.</div>
+                        <div style={{ marginTop:"6px", fontSize:fs(10.5), color:T.faint }}>Text box — its text is part of the page and can't be edited here.</div>
                       </div>
                     ) : (
                       <textarea ref={commentInputRef} value={a.comment || ""} onChange={e => setText(a.id, e.target.value)} onKeyDown={keys}
                         onFocus={e => { noteFocusRef.current = { el: e.target, id: a.id }; }}
                         placeholder={isSticky ? "Write a comment… (you can paste an image too)" : "Write a note…"}
                         rows={Math.min(8, Math.max(3, ((a.comment||"").match(/\n/g)||[]).length + 2))}
-                        style={isSticky ? { ...ta, background: shadeHex(a.color, 0.85), borderColor: shadeHex(a.color, -0.1) } : ta}/>
+                        style={isSticky ? { ...ta, background: `color-mix(in srgb, ${a.color} 18%, var(--surface))`, borderColor: `color-mix(in srgb, ${a.color} 55%, var(--surface))` } : ta}/>
                     )}
                     {!readOnly && (
                       <SymbolBar onPick={ch => {
@@ -3682,26 +3818,26 @@ function PDFEditor({ pdfLib }) {
                       <>
                         {/* Colour */}
                         <div style={{ display:"flex", alignItems:"center", gap:"7px" }}>
-                          <span style={{ fontSize:"11px", color:T.faint, width:"40px" }}>Colour</span>
+                          <span style={{ fontSize:fs(11), color:T.faint, width:"40px" }}>Colour</span>
                           {NOTE_COLORS.map(c => (
                             <button key={c} onClick={() => { patch({ color:c }); setNoteColor(c); }} title={c}
                               style={{ width:"19px", height:"19px", borderRadius:"50%", background:c, cursor:"pointer", padding:0,
-                                border: a.color === c ? `2px solid ${shadeHex(c, -0.55)}` : "1px solid rgba(0,0,0,.18)", boxShadow: a.color === c ? "0 0 0 2px #fff inset" : "none" }}/>
+                                border: a.color === c ? `2px solid ${shadeHex(c, -0.55)}` : "1px solid rgba(var(--ink-rgb),.18)", boxShadow: a.color === c ? "0 0 0 2px var(--surface) inset" : "none" }}/>
                           ))}
                         </div>
                         {/* Image window */}
                         <input ref={noteImageInputRef} type="file" accept="image/*" style={{ display:"none" }}
                           onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; attachNoteImage(a.id, f); }}/>
                         {a.image ? (
-                          <div style={{ border:`1px solid ${T.border}`, borderRadius:"10px", padding:"8px", background:"rgba(0,0,0,.02)", display:"flex", flexDirection:"column", gap:"8px" }}>
+                          <div style={{ border:`1px solid ${T.border}`, borderRadius:"10px", padding:"8px", background:"rgba(var(--ink-rgb),.02)", display:"flex", flexDirection:"column", gap:"8px" }}>
                             <img src={a.image.src} alt="" onClick={() => setLightbox(a.image.src)} title="Click to enlarge"
                               style={{ display:"block", maxWidth:"100%", maxHeight:"150px", margin:"0 auto", borderRadius:"6px", cursor:"zoom-in", boxShadow:"0 1px 3px rgba(0,0,0,.15)" }}/>
                             <div style={{ display:"flex", alignItems:"center", gap:"5px", flexWrap:"wrap" }}>
-                              <span style={{ fontSize:"11px", color:T.faint, marginRight:"2px" }}>Size</span>
+                              <span style={{ fontSize:fs(11), color:T.faint, marginRight:"2px" }}>Size</span>
                               {[["S",80],["M",130],["L",200]].map(([l,w]) => (
                                 <button key={l} onClick={() => setNoteImageSize(a.id, w)} style={chip(Math.abs(a.image.w - w) < 1)}>{l}</button>
                               ))}
-                              <label style={{ display:"flex", alignItems:"center", gap:"4px", fontSize:"11.5px", color:T.dim, marginLeft:"auto", cursor:"pointer" }}>
+                              <label style={{ display:"flex", alignItems:"center", gap:"4px", fontSize:fs(11.5), color:T.dim, marginLeft:"auto", cursor:"pointer" }}>
                                 <input type="checkbox" checked={!!a.image.show} onChange={e => patch({ image: { ...a.image, show: e.target.checked } })} style={{ accentColor:T.accent }}/>
                                 Show on page
                               </label>
@@ -3713,19 +3849,19 @@ function PDFEditor({ pdfLib }) {
                           </div>
                         ) : (
                           <button onClick={() => noteImageInputRef.current?.click()}
-                            style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:"7px", padding:"9px", borderRadius:"9px", border:`1.5px dashed ${T.borderUp}`, background:"rgba(0,0,0,.015)", color:T.dim, cursor:"pointer", fontSize:"12px", fontFamily:T.ui }}>
-                            <Icon name="image" size={15}/>Add image <span style={{ color:T.faintest, fontSize:"11px" }}>— or paste / drop one</span>
+                            style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:"7px", padding:"9px", borderRadius:"9px", border:`1.5px dashed ${T.borderUp}`, background:"rgba(var(--ink-rgb),.015)", color:T.dim, cursor:"pointer", fontSize:fs(12), fontFamily:T.ui }}>
+                            <Icon name="image" size={15}/>Add image <span style={{ color:T.faintest, fontSize:fs(11) }}>— or paste / drop one</span>
                           </button>
                         )}
                       </>
                     )}
                     {reps.length > 0 && (
                       <div style={{ display:"flex", flexDirection:"column", gap:"8px", paddingLeft:"10px", borderLeft:`2px solid ${T.border}` }}>
-                        <div style={{ fontSize:"10.5px", letterSpacing:".07em", textTransform:"uppercase", color:T.faint, fontWeight:600 }}>Replies ({reps.length})</div>
+                        <div style={{ fontSize:fs(10.5), letterSpacing:".07em", textTransform:"uppercase", color:T.faint, fontWeight:600 }}>Replies ({reps.length})</div>
                         {reps.map(r => (
                           <div key={r.id}>
-                            <div style={{ fontSize:"11.5px", color:T.dim, marginBottom:"3px" }}><b style={{ color:T.text }}>{r.author || "Reply"}</b>{r.date ? " · " + formatNoteDate(r.date) : ""}</div>
-                            <textarea value={r.comment || ""} onChange={e => setText(r.id, e.target.value)} onKeyDown={keys} rows={2} style={{ ...ta, fontSize:"12.5px" }}
+                            <div style={{ fontSize:fs(11.5), color:T.dim, marginBottom:"3px" }}><b style={{ color:T.text }}>{r.author || "Reply"}</b>{r.date ? " · " + formatNoteDate(r.date) : ""}</div>
+                            <textarea value={r.comment || ""} onChange={e => setText(r.id, e.target.value)} onKeyDown={keys} rows={2} style={{ ...ta, fontSize:fs(12.5) }}
                               onFocus={e => { noteFocusRef.current = { el: e.target, id: r.id }; }}/>
                           </div>
                         ))}
@@ -3733,9 +3869,9 @@ function PDFEditor({ pdfLib }) {
                     )}
                   </div>
                   <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:"8px", padding:"9px 12px", borderTop:`1px solid ${T.border}` }}>
-                    <button onClick={() => removeAnnotation(a.id)} title="Delete this comment" style={{ display:"flex", alignItems:"center", gap:"5px", padding:"6px 10px", borderRadius:"8px", border:`1px solid rgba(176,30,46,.3)`, background:"rgba(176,30,46,.06)", color:T.bad, cursor:"pointer", fontSize:"12px", fontFamily:T.ui }}><Icon name="trash" size={13}/>Delete</button>
-                    <span style={{ fontSize:"10.5px", color:T.faintest, marginLeft:"auto" }}>Ctrl+Enter</span>
-                    <button onClick={closeCommentPopup} style={{ padding:"6px 16px", borderRadius:"8px", border:"none", background:T.accent, color:"#fff", cursor:"pointer", fontSize:"12px", fontWeight:600, fontFamily:T.ui }}>Done</button>
+                    <button onClick={() => removeAnnotation(a.id)} title="Delete this comment" style={{ display:"flex", alignItems:"center", gap:"5px", padding:"6px 10px", borderRadius:"8px", border:`1px solid rgba(var(--bad-rgb),.3)`, background:"rgba(var(--bad-rgb),.06)", color:T.bad, cursor:"pointer", fontSize:fs(12), fontFamily:T.ui }}><Icon name="trash" size={13}/>Delete</button>
+                    <span style={{ fontSize:fs(10.5), color:T.faintest, marginLeft:"auto" }}>Ctrl+Enter</span>
+                    <button onClick={closeCommentPopup} style={{ padding:"6px 16px", borderRadius:"8px", border:"none", background:T.accentSolid, color:"#fff", cursor:"pointer", fontSize:fs(12), fontWeight:600, fontFamily:T.ui }}>Done</button>
                   </div>
                 </div>
               </>
@@ -3751,14 +3887,14 @@ function PDFEditor({ pdfLib }) {
             const col = a.type === "sticky" ? a.color : a.type === "highlight" ? (a.color || "rgba(255,230,0,.45)").replace(/,\s*0?\.\d+\)$/, ",0.95)") : "#D81F3F";
             return (
               <div style={{ position:"fixed", left:hoverNote.left+"px", top:hoverNote.top+"px", zIndex:1150, width:"280px", pointerEvents:"none",
-                background: a.type === "sticky" ? shadeHex(a.color, 0.88) : "#fff", border:`1px solid ${T.borderUp}`, borderTop:`3px solid ${col}`,
+                background: a.type === "sticky" ? `color-mix(in srgb, ${a.color} 14%, var(--surface))` : "var(--surface)", border:`1px solid ${T.borderUp}`, borderTop:`3px solid ${col}`,
                 borderRadius:"10px", boxShadow:"0 10px 28px rgba(0,0,0,.20)", padding:"9px 12px", animation:"fadeIn .1s" }}>
-                <div style={{ fontSize:"11.5px", color:T.dim, marginBottom:"5px" }}><b style={{ color:T.text }}>{who}</b>{a.date ? " · " + formatNoteDate(a.date) : ""}</div>
+                <div style={{ fontSize:fs(11.5), color:T.dim, marginBottom:"5px" }}><b style={{ color:T.text }}>{who}</b>{a.date ? " · " + formatNoteDate(a.date) : ""}</div>
                 {a.comment ? (
-                  <div style={{ fontSize:"13px", lineHeight:1.5, color:T.text, whiteSpace:"pre-wrap", wordBreak:"break-word", display:"-webkit-box", WebkitLineClamp:9, WebkitBoxOrient:"vertical", overflow:"hidden" }}>{a.comment}</div>
-                ) : !a.image ? <div style={{ fontSize:"12px", color:T.faintest, fontStyle:"italic" }}>Empty note — click to write</div> : null}
+                  <div style={{ fontSize:fs(13), lineHeight:1.5, color:T.text, whiteSpace:"pre-wrap", wordBreak:"break-word", display:"-webkit-box", WebkitLineClamp:9, WebkitBoxOrient:"vertical", overflow:"hidden" }}>{a.comment}</div>
+                ) : !a.image ? <div style={{ fontSize:fs(12), color:T.faintest, fontStyle:"italic" }}>Empty note — click to write</div> : null}
                 {a.image && <img src={a.image.src} alt="" style={{ display:"block", maxWidth:"100%", maxHeight:"120px", marginTop: a.comment ? "8px" : 0, borderRadius:"6px", border:`1px solid ${T.border}` }}/>}
-                {reps.length > 0 && <div style={{ marginTop:"6px", fontSize:"11px", color:T.faint }}>{reps.length} repl{reps.length === 1 ? "y" : "ies"} · click to open</div>}
+                {reps.length > 0 && <div style={{ marginTop:"6px", fontSize:fs(11), color:T.faint }}>{reps.length} repl{reps.length === 1 ? "y" : "ies"} · click to open</div>}
               </div>
             );
           })()}
@@ -3766,7 +3902,7 @@ function PDFEditor({ pdfLib }) {
           {/* ── Image viewer for note images ── */}
           {lightbox && (
             <div onClick={() => setLightbox(null)} style={{ position:"fixed", inset:0, zIndex:1300, background:"rgba(20,20,22,.72)", display:"flex", alignItems:"center", justifyContent:"center", cursor:"zoom-out", animation:"fadeIn .12s" }}>
-              <img src={lightbox} alt="" style={{ maxWidth:"92vw", maxHeight:"90vh", borderRadius:"8px", boxShadow:"0 20px 60px rgba(0,0,0,.5)", background:"#fff" }}/>
+              <img src={lightbox} alt="" style={{ maxWidth:"92vw", maxHeight:"90vh", borderRadius:"8px", boxShadow:"0 20px 60px rgba(0,0,0,.5)", background:"var(--surface)" }}/>
             </div>
           )}
         </div>
@@ -3778,7 +3914,95 @@ function PDFEditor({ pdfLib }) {
 /* ══════════════════════════════════════════
    MAIN APP
 ══════════════════════════════════════════ */
+/* ══════════════════════════════════════════
+   APPEARANCE MENU — theme (light/dark/system), accent colour, text size
+══════════════════════════════════════════ */
+function AppearanceMenu({ appearance, setAppearance, resolved, compact }) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
+  }, [open]);
+  const cap = { fontSize:fs(10.5), fontWeight:600, letterSpacing:".1em", textTransform:"uppercase", color:T.faint, margin:"4px 2px 8px" };
+  return (
+    <div ref={boxRef} style={{ position:"relative" }}>
+      <button className="pt-tool" data-on={open ? "1" : "0"} onClick={() => setOpen(v => !v)} title="Appearance — theme, colour, text size" aria-label="Appearance" aria-expanded={open}>
+        <Icon name={resolved === "dark" ? "moon" : "sun"} size={17}/>{!compact && "Appearance"}
+      </button>
+      {open && (
+        <div className="pt-menu" role="dialog" aria-label="Appearance" style={{ position:"absolute", top:"calc(100% + 8px)", right:0, zIndex:120, width:"min(300px, calc(100vw - 24px))", padding:"14px", animation:"slideIn .15s ease-out" }}>
+          <div style={cap}>Theme</div>
+          <div className="pt-seg">
+            {[["light","Light","sun"],["dark","Dark","moon"],["system","System","monitor"]].map(([id, label, ic]) => (
+              <button key={id} data-on={appearance.mode === id ? "1" : "0"} onClick={() => setAppearance({ mode: id })}><Icon name={ic} size={15}/>{label}</button>
+            ))}
+          </div>
+          <div style={{ ...cap, marginTop:"16px" }}>Colour</div>
+          <div style={{ display:"flex", gap:"10px" }}>
+            {ACCENTS.map(a => {
+              const on = appearance.accent === a.id;
+              return (
+                <button key={a.id} onClick={() => setAppearance({ accent: a.id })} title={a.label} aria-label={`${a.label} colour`} aria-pressed={on}
+                  style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:"6px", flex:1, padding:"8px 0 6px", borderRadius:"10px", border:`1px solid ${on ? T.borderUp : "transparent"}`, background: on ? T.subtle : "transparent", cursor:"pointer", color: on ? T.text : T.dim, fontSize:fs(11), fontWeight: on ? 600 : 500 }}>
+                  <span style={{ width:"calc(26px * var(--fs))", height:"calc(26px * var(--fs))", borderRadius:"50%", background:a.swatch, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff",
+                    boxShadow: on ? `0 0 0 2px var(--surface), 0 0 0 4px ${a.swatch}` : "inset 0 0 0 1px rgba(0,0,0,.12)" }}>
+                    {on && <Icon name="check" size={14} stroke={2.4}/>}
+                  </span>
+                  {a.label}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ ...cap, marginTop:"16px" }}>Text & icon size</div>
+          <div className="pt-seg">
+            {TEXT_SIZES.map((t, i) => (
+              <button key={t.id} data-on={appearance.size === t.id ? "1" : "0"} onClick={() => setAppearance({ size: t.id })} title={t.label} aria-label={`${t.label} text`}>
+                <span style={{ fontSize:`${12 + i * 2}px`, fontWeight:650, lineHeight:1 }}>A</span>
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize:fs(11), color:T.faint, marginTop:"10px", lineHeight:1.5 }}>
+            {TEXT_SIZES.find(t => t.id === appearance.size)?.label} · adapts to your screen size automatically.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PDFTools() {
+  // ── Appearance (saved per device) ──
+  const [appearance, setAppearanceState] = useState(() => {
+    const d = { mode: "system", accent: "crimson", size: "m" };
+    try { return { ...d, ...JSON.parse(localStorage.getItem("pt_appearance") || "{}") }; } catch (_) { return d; }
+  });
+  const setAppearance = (patch) => setAppearanceState(a => ({ ...a, ...patch }));
+  const [systemDark, setSystemDark] = useState(() => { try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (_) { return false; } });
+  useEffect(() => {
+    let mq; try { mq = window.matchMedia("(prefers-color-scheme: dark)"); } catch (_) { return; }
+    const on = (e) => setSystemDark(e.matches);
+    mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
+    return () => { mq.removeEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
+  }, []);
+  const resolvedTheme = appearance.mode === "system" ? (systemDark ? "dark" : "light") : appearance.mode;
+  useLayoutEffect(() => {
+    const r = document.documentElement;
+    r.dataset.theme = resolvedTheme;
+    r.dataset.accent = ACCENTS.some(a => a.id === appearance.accent) ? appearance.accent : "crimson";
+    r.style.setProperty("--fs-user", String((TEXT_SIZES.find(t => t.id === appearance.size) || TEXT_SIZES[1]).scale));
+    try { localStorage.setItem("pt_appearance", JSON.stringify(appearance)); } catch (_) {}
+  }, [appearance, resolvedTheme]);
+  // Desktop app: window frame / native dialogs follow the chosen theme.
+  useEffect(() => { try { window.pdfToolsNative?.setTheme?.(appearance.mode); } catch (_) {} }, [appearance.mode]);
+  const vw = useViewportWidth();
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => { if (vw >= 820) setNavOpen(false); }, [vw]);
+
   const [activeTool, setActiveTool]     = useState("editor");
   const [files, setFiles]               = useState([]);
   const [options, setOptions]           = useState({ pages:"", rotation:"90", splitMode:"pages", translateFrom:"en", translateTo:"tr", translateEngine:"claude", imgFit:"fit", imgOrient:"auto", imgFormat:"png", imgQuality:"2", convertServer:"http://localhost:3000" });
@@ -4638,84 +4862,112 @@ export default function PDFTools() {
   const activeTData = SIDEBAR_TOOLS.find(t => t.id === activeTool);
   const showOutputName = activeTool !== "extract" && activeTool !== "editor" && activeTool !== "translate";
 
-  return (
-    <div style={{ minHeight:"100vh", background:T.bg, fontFamily:T.ui, color:T.text }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,450;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap');
-        @keyframes slideIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
-        *{box-sizing:border-box}
-        ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12);border-radius:6px}::-webkit-scrollbar-track{background:transparent}
-        select,input{transition:border-color .2s}
-        select:focus,input:focus{border-color:${T.accent}!important;outline:none}
-        option{background:${T.surface};color:${T.text}}
-      `}</style>
-
-      {/* Header */}
-      <div style={{ borderBottom:`1px solid ${T.border}`, padding:"16px 32px", display:"flex", alignItems:"center", gap:"14px", background:T.surface }}>
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"center", width:"30px", height:"30px", borderRadius:"7px", background:T.ink, color:"#FFFFFF" }}>
-          <Icon name="file" size={17}/>
-        </div>
-        <div style={{ display:"flex", flexDirection:"column", lineHeight:1.15 }}>
-          <div style={{ fontSize:"14.5px", color:T.text, fontWeight:600, letterSpacing:".01em" }}>Document Studio</div>
-          <div style={{ fontSize:"10.5px", letterSpacing:".16em", color:T.faint, textTransform:"uppercase" }}>PDF Toolkit</div>
-        </div>
-        <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"7px", fontSize:"11.5px", color:pdfLib?T.good:T.dim, fontFamily:T.mono }}>
-          {pdfLib
-            ? <><span style={{ width:"7px", height:"7px", borderRadius:"50%", background:T.good }}/>Ready</>
-            : <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={13}/></span>Loading engine</>}
-        </div>
-      </div>
-
-      <div style={{ display:"flex", height:"calc(100vh - 63px)" }}>
-        {/* Sidebar */}
-        <div style={{ width:"208px", borderRight:`1px solid ${T.border}`, padding:"14px 0", flexShrink:0, overflowY:"auto", background:T.surface }}>
-          {SIDEBAR_TOOLS.map((t, i) => {
-            const showCaption = i === 0 || SIDEBAR_TOOLS[i-1].section !== t.section;
-            return (
-            <div key={t.id}>
-              {showCaption && (
-                <div style={{ padding: i===0 ? "0 18px 9px" : "18px 18px 9px", fontSize:"10px", letterSpacing:".16em", color:T.faintest, textTransform:"uppercase", fontWeight:600 }}>{t.section}</div>
-              )}
-              <button onClick={() => {
-                activeRunRef.current += 1;
+  const selectTool = (id) => {
+    activeRunRef.current += 1;
                 if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
                 runningRef.current = false;
-                setActiveTool(t.id);
+                setActiveTool(id);
                 setResult(null);
                 setError("");
                 setFiles([]);
                 setLoading(false);
                 setOutputName("output");
                 setOptions({ pages:"", rotation:"90", splitMode:"pages", translateFrom: options.translateFrom, translateTo: options.translateTo, translateEngine: options.translateEngine||"claude", imgFit:"fit", imgOrient:"auto", imgFormat:"png", imgQuality:"2", convertServer: options.convertServer||"http://localhost:3000" });
-              }} style={{
-              display:"flex", alignItems:"center", gap:"11px", width:"100%", padding:"10px 18px",
-              background: activeTool===t.id ? T.accentBg : "transparent",
-              border:"none", borderLeft: activeTool===t.id ? `2px solid ${T.accent}` : "2px solid transparent",
-              cursor:"pointer", textAlign:"left", transition:"all .15s",
-            }}
-              onMouseEnter={e=>{ if(activeTool!==t.id) e.currentTarget.style.background="rgba(0,0,0,.03)"; }}
-              onMouseLeave={e=>{ if(activeTool!==t.id) e.currentTarget.style.background="transparent"; }}>
-              <span style={{ color: activeTool===t.id ? T.accent : T.faint, display:"flex", transition:"color .15s" }}><Icon name={t.icon} size={17}/></span>
-              <span style={{ fontSize:"13px", color: activeTool===t.id ? T.text : T.dim, fontWeight: activeTool===t.id ? 600 : 450, letterSpacing:".01em" }}>{t.label}</span>
-              </button>
-            </div>
-            );
-          })}
+    setNavOpen(false);
+  };
+
+  // Responsive shell: full sidebar ≥ 1200 px, Canva-style icon rail ≥ 820 px, drawer below.
+  const layout = vw >= 1200 ? "full" : vw >= 820 ? "rail" : "drawer";
+  const phone = vw < 560;
+  const mainPad = layout === "full" ? "24px 32px" : layout === "rail" ? "20px 22px" : phone ? "14px 12px" : "16px 18px";
+
+  const navList = (mode) => SIDEBAR_TOOLS.map((t, i) => {
+    const showCaption = i === 0 || SIDEBAR_TOOLS[i-1].section !== t.section;
+    const on = activeTool === t.id ? "1" : "0";
+    if (mode === "rail") return (
+      <div key={t.id} style={{ width:"100%" }}>
+        {showCaption && i > 0 && <div style={{ height:"1px", background:T.border, margin:"6px 14px" }}/>}
+        <button className="pt-rail" data-on={on} onClick={() => selectTool(t.id)} title={t.label} aria-current={on === "1" ? "page" : undefined}>
+          <span className="ic"><Icon name={t.icon} size={19}/></span>{t.short}
+        </button>
+      </div>
+    );
+    return (
+      <div key={t.id}>
+        {showCaption && (
+          <div style={{ padding: i===0 ? "2px 12px 8px" : "16px 12px 8px", fontSize:fs(10.5), letterSpacing:".12em", color:T.faint, textTransform:"uppercase", fontWeight:600 }}>{t.section}</div>
+        )}
+        <button className="pt-nav" data-on={on} onClick={() => selectTool(t.id)} aria-current={on === "1" ? "page" : undefined}>
+          <span className="ic"><Icon name={t.icon} size={17}/></span>{t.label}
+        </button>
+      </div>
+    );
+  });
+
+  return (
+    <div className="pt-app" style={{ display:"flex", flexDirection:"column", background:T.bg, fontFamily:T.ui, color:T.text, overflow:"hidden" }}>
+      <style>{THEME_CSS}</style>
+
+      {/* Header */}
+      <header style={{ flexShrink:0, borderBottom:`1px solid ${T.border}`, padding: layout === "full" ? "0 24px" : "0 14px", height:"calc(58px * var(--fs))", display:"flex", alignItems:"center", gap:"12px", background:T.surface, position:"relative", zIndex:30 }}>
+        {layout === "drawer" && (
+          <button className="pt-tool icon" onClick={() => setNavOpen(true)} title="Menu" aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={20}/></button>
+        )}
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"center", width:"calc(32px * var(--fs))", height:"calc(32px * var(--fs))", borderRadius:"9px", background:"var(--accent-grad)", color:"#FFFFFF", boxShadow:"0 2px 8px rgba(var(--accent-rgb),.3)", flexShrink:0 }}>
+          <Icon name="file" size={17}/>
         </div>
+        <div style={{ display:"flex", flexDirection:"column", lineHeight:1.15, minWidth:0 }}>
+          <div style={{ fontSize:fs(15), color:T.text, fontWeight:650, letterSpacing:"-.01em", whiteSpace:"nowrap" }}>Document Studio</div>
+          {!phone && <div style={{ fontSize:fs(10.5), letterSpacing:".14em", color:T.faint, textTransform:"uppercase" }}>PDF Toolkit</div>}
+        </div>
+        {layout === "drawer" && !phone && activeTData && (
+          <div style={{ marginLeft:"10px", paddingLeft:"12px", borderLeft:`1px solid ${T.border}`, fontSize:fs(13), color:T.dim, fontWeight:500, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{activeTData.label}</div>
+        )}
+        <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"10px" }}>
+          <div title={pdfLib ? "PDF engine ready" : "Loading PDF engine"} style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:fs(11.5), color:pdfLib?T.good:T.dim, fontFamily:T.mono }}>
+            {pdfLib
+              ? <><span style={{ width:"7px", height:"7px", borderRadius:"50%", background:T.goodSolid, boxShadow:"0 0 0 3px var(--good-bg)" }}/>{!phone && "Ready"}</>
+              : <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={13}/></span>{!phone && "Loading engine"}</>}
+          </div>
+          <AppearanceMenu appearance={appearance} setAppearance={setAppearance} resolved={resolvedTheme} compact={phone}/>
+        </div>
+      </header>
+
+      <div style={{ display:"flex", flex:1, minHeight:0 }}>
+        {/* Sidebar: full list, icon rail, or a slide-in drawer on small screens */}
+        {layout === "full" && (
+          <nav aria-label="Tools" style={{ width:"calc(236px * var(--fs))", borderRight:`1px solid ${T.border}`, padding:"14px 12px", flexShrink:0, overflowY:"auto", background:T.surface, display:"flex", flexDirection:"column", gap:"2px" }}>
+            {navList("full")}
+          </nav>
+        )}
+        {layout === "rail" && (
+          <nav aria-label="Tools" style={{ width:"calc(88px * var(--fs))", borderRight:`1px solid ${T.border}`, padding:"10px 6px", flexShrink:0, overflowY:"auto", background:T.surface, display:"flex", flexDirection:"column", alignItems:"center", gap:"2px" }}>
+            {navList("rail")}
+          </nav>
+        )}
+        {layout === "drawer" && navOpen && (
+          <div onMouseDown={e => { if (e.target === e.currentTarget) setNavOpen(false); }}
+            style={{ position:"fixed", inset:0, zIndex:200, background:"rgba(10,10,14,.42)", animation:"fadeIn .15s" }}>
+            <nav aria-label="Tools" style={{ position:"absolute", top:0, left:0, bottom:0, width:"min(300px, 86vw)", background:T.surface, boxShadow:T.shadowLg, padding:"12px", overflowY:"auto", display:"flex", flexDirection:"column", gap:"2px", animation:"drawerIn .2s ease-out" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:"10px", padding:"4px 4px 12px", marginBottom:"6px", borderBottom:`1px solid ${T.border}` }}>
+                <div style={{ fontSize:fs(14), fontWeight:650, color:T.text }}>Tools</div>
+                <button className="pt-tool icon" onClick={() => setNavOpen(false)} aria-label="Close menu" style={{ marginLeft:"auto" }}><Icon name="close" size={18}/></button>
+              </div>
+              {navList("full")}
+            </nav>
+          </div>
+        )}
 
         {/* Main */}
-        <div style={{ flex:1, overflow:"auto", padding:"24px 32px" }}>
+        <main style={{ flex:1, minWidth:0, overflow:"auto", padding:mainPad }}>
 
           {activeTool === "editor" && (
             <div style={{ height:"100%" }}>
               <div style={{ marginBottom:"16px", display:"flex", alignItems:"center", gap:"11px" }}>
                 <span style={{ display:"flex", alignItems:"center", justifyContent:"center", width:"34px", height:"34px", borderRadius:"8px", background:T.accentBg, color:T.accent }}><Icon name="editor" size={19}/></span>
                 <div>
-                  <div style={{ fontSize:"18px", color:T.text, fontWeight:600, letterSpacing:".01em" }}>PDF Editor</div>
-                  <div style={{ fontSize:"12.5px", color:T.faint }}>Add text, shapes, images & redactions visually</div>
+                  <div style={{ fontSize:fs(18), color:T.text, fontWeight:600, letterSpacing:".01em" }}>PDF Editor</div>
+                  <div style={{ fontSize:fs(12.5), color:T.faint }}>Add text, shapes, images & redactions visually</div>
                 </div>
               </div>
               {pdfLib ? <PDFEditor pdfLib={pdfLib} /> : <div style={{ color:T.dim, padding:"40px", textAlign:"center" }}>Loading PDF engine…</div>}
@@ -4723,13 +4975,13 @@ export default function PDFTools() {
           )}
 
           {activeTool !== "editor" && (
-            <div key={activeTool === "translate" ? `translate-${translateKey}` : activeTool} style={{ maxWidth:"580px" }}>
+            <div key={activeTool === "translate" ? `translate-${translateKey}` : activeTool} style={{ maxWidth:"640px" }}>
               <div style={{ marginBottom:"20px", display:"flex", alignItems:"flex-start", justifyContent:"space-between" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:"11px" }}>
                   <span style={{ display:"flex", alignItems:"center", justifyContent:"center", width:"34px", height:"34px", borderRadius:"8px", background:T.accentBg, color:T.accent }}><Icon name={activeTData.icon} size={19}/></span>
                   <div>
-                    <div style={{ fontSize:"18px", color:T.text, fontWeight:600, letterSpacing:".01em" }}>{activeTData.label}</div>
-                    <div style={{ fontSize:"12.5px", color:T.faint, marginTop:"1px" }}>{activeTData.desc}</div>
+                    <div style={{ fontSize:fs(18), color:T.text, fontWeight:600, letterSpacing:".01em" }}>{activeTData.label}</div>
+                    <div style={{ fontSize:fs(12.5), color:T.faint, marginTop:"1px" }}>{activeTData.desc}</div>
                   </div>
                 </div>
                 {activeTool === "translate" && (
@@ -4749,13 +5001,13 @@ export default function PDFTools() {
                     style={{
                       display:"flex", alignItems:"center", gap:"6px",
                       padding:"7px 13px", borderRadius:"8px",
-                      border:`1px solid rgba(216,31,63,.3)`,
+                      border:`1px solid rgba(var(--accent-rgb),.3)`,
                       background:T.accentBg,
-                      color:T.accent, fontSize:"12px", fontWeight:500,
+                      color:T.accent, fontSize:fs(12), fontWeight:500,
                       cursor:"pointer", fontFamily:T.ui,
                       transition:"all .15s", flexShrink:0,
                     }}
-                    onMouseEnter={e => e.currentTarget.style.background="rgba(216,31,63,.2)"}
+                    onMouseEnter={e => e.currentTarget.style.background="rgba(var(--accent-rgb),.2)"}
                     onMouseLeave={e => e.currentTarget.style.background=T.accentBg}
                   >
                     <Icon name="rotate" size={14}/>Reset
@@ -4766,14 +5018,14 @@ export default function PDFTools() {
               {/* Language selector + API key — shown above drop zone for translate tool */}
               {activeTool==="translate"&&(
                 <>
-                <div key={translateKey} style={{ marginBottom:"14px", background:"rgba(216,31,63,.05)", border:"1px solid rgba(216,31,63,.2)", borderRadius:"11px", padding:"12px 16px" }}>
-                  <div style={{ fontSize:"10px", letterSpacing:".12em", color:"#8C8C88", textTransform:"uppercase", marginBottom:"10px" }}>Translation Direction</div>
+                <div key={translateKey} style={{ marginBottom:"14px", background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", padding:"14px 16px", boxShadow:T.shadow }}>
+                  <div style={{ fontSize:fs(10.5), letterSpacing:".1em", color:T.faint, fontWeight:600, textTransform:"uppercase", marginBottom:"10px" }}>Translation Direction</div>
                   <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
                     {/* FROM */}
                     <div style={{ flex:1 }}>
-                      <div style={{ fontSize:"10px", color:"#8C8C88", marginBottom:"5px", letterSpacing:".08em" }}>From</div>
+                      <div style={{ fontSize:fs(10), color:"var(--faint)", marginBottom:"5px", letterSpacing:".08em" }}>From</div>
                       <select value={options.translateFrom||"en"} onChange={e=>setOptions(o=>({...o,translateFrom:e.target.value}))}
-                        style={{ width:"100%", padding:"8px 10px", borderRadius:"8px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(216,31,63,.3)", color:"#D81F3F", fontSize:"13px", fontFamily:"inherit", fontWeight:600, cursor:"pointer", outline:"none" }}>
+                        style={{ width:"100%", padding:"8px 10px", borderRadius:"8px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--accent-rgb),.3)", color:"var(--accent)", fontSize:fs(13), fontFamily:"inherit", fontWeight:600, cursor:"pointer", outline:"none" }}>
                         {LANGUAGES.map(l=>(
                           <option key={l.code} value={l.code} disabled={l.code===options.translateTo}>{l.label}</option>
                         ))}
@@ -4784,14 +5036,14 @@ export default function PDFTools() {
                     <button
                       title="Swap languages"
                       onClick={()=>setOptions(o=>({...o,translateFrom:o.translateTo,translateTo:o.translateFrom}))}
-                      style={{ marginTop:"17px", padding:"7px 10px", borderRadius:"8px", border:"1px solid rgba(216,31,63,.3)", background:"rgba(216,31,63,.08)", color:"#D81F3F", cursor:"pointer", fontSize:"16px", lineHeight:1, flexShrink:0 }}
+                      style={{ marginTop:"17px", padding:"7px 10px", borderRadius:"8px", border:"1px solid rgba(var(--accent-rgb),.3)", background:"rgba(var(--accent-rgb),.08)", color:"var(--accent)", cursor:"pointer", fontSize:fs(16), lineHeight:1, flexShrink:0 }}
                     >⇄</button>
 
                     {/* TO */}
                     <div style={{ flex:1 }}>
-                      <div style={{ fontSize:"10px", color:"#8C8C88", marginBottom:"5px", letterSpacing:".08em" }}>To</div>
+                      <div style={{ fontSize:fs(10), color:"var(--faint)", marginBottom:"5px", letterSpacing:".08em" }}>To</div>
                       <select value={options.translateTo||"tr"} onChange={e=>setOptions(o=>({...o,translateTo:e.target.value}))}
-                        style={{ width:"100%", padding:"8px 10px", borderRadius:"8px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(216,31,63,.3)", color:"#D81F3F", fontSize:"13px", fontFamily:"inherit", fontWeight:600, cursor:"pointer", outline:"none" }}>
+                        style={{ width:"100%", padding:"8px 10px", borderRadius:"8px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--accent-rgb),.3)", color:"var(--accent)", fontSize:fs(13), fontFamily:"inherit", fontWeight:600, cursor:"pointer", outline:"none" }}>
                         {LANGUAGES.map(l=>(
                           <option key={l.code} value={l.code} disabled={l.code===options.translateFrom}>{l.label}</option>
                         ))}
@@ -4801,8 +5053,8 @@ export default function PDFTools() {
                 </div>
 
                 {/* Translation engine — Claude (needs key) or Google Translate (free) */}
-                <div style={{ marginBottom:"14px", background:"rgba(0,0,0,.03)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"11px", padding:"12px 16px" }}>
-                  <div style={{ fontSize:"10px", letterSpacing:".12em", color:"#8C8C88", textTransform:"uppercase", marginBottom:"8px" }}>Translation Engine</div>
+                <div style={{ marginBottom:"14px", background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", padding:"14px 16px", boxShadow:T.shadow }}>
+                  <div style={{ fontSize:fs(10.5), letterSpacing:".1em", color:T.faint, fontWeight:600, textTransform:"uppercase", marginBottom:"8px" }}>Translation Engine</div>
                   <div style={{ display:"flex", gap:"8px" }}>
                     {[
                       { id:"claude", label:"Claude AI", note:"Best quality · needs API key" },
@@ -4810,12 +5062,12 @@ export default function PDFTools() {
                     ].map(m=>(
                       <button key={m.id} onClick={()=>setOptions(o=>({...o,translateEngine:m.id}))} style={{
                         flex:1, textAlign:"left", padding:"9px 12px", borderRadius:"9px", border:"1px solid",
-                        borderColor: options.translateEngine===m.id ? "#D81F3F" : "rgba(0,0,0,.12)",
-                        background: options.translateEngine===m.id ? "rgba(216,31,63,.1)" : "rgba(0,0,0,.02)",
+                        borderColor: options.translateEngine===m.id ? "var(--accent)" : "rgba(var(--ink-rgb),.12)",
+                        background: options.translateEngine===m.id ? "rgba(var(--accent-rgb),.1)" : "rgba(var(--ink-rgb),.02)",
                         cursor:"pointer", fontFamily:"inherit",
                       }}>
-                        <div style={{ fontSize:"13px", fontWeight:600, color: options.translateEngine===m.id ? "#D81F3F" : "#5C5C5A" }}>{m.label}</div>
-                        <div style={{ fontSize:"10px", color:"#8C8C88", marginTop:"2px" }}>{m.note}</div>
+                        <div style={{ fontSize:fs(13), fontWeight:600, color: options.translateEngine===m.id ? "var(--accent)" : "var(--dim)" }}>{m.label}</div>
+                        <div style={{ fontSize:fs(10), color:"var(--faint)", marginTop:"2px" }}>{m.note}</div>
                       </button>
                     ))}
                   </div>
@@ -4825,12 +5077,12 @@ export default function PDFTools() {
                 {options.translateEngine==="google" && (() => {
                   const seg = (on) => ({ flex:1, textAlign:"left", padding:"8px 11px", borderRadius:"9px", border:`1px solid ${on ? T.accent : T.border}`,
                     background: on ? T.accentBg : "transparent", cursor:"pointer", fontFamily:"inherit", color:T.text });
-                  const lab = { fontSize:"11px", color:T.faint, marginBottom:"5px" };
-                  const inp = { ...inputStyle, padding:"8px 11px", fontSize:"12.5px" };
+                  const lab = { fontSize:fs(11), color:T.faint, marginBottom:"5px" };
+                  const inp = { ...inputStyle, padding:"8px 11px", fontSize:fs(12.5) };
                   let sa = null; try { sa = gcp.saJson ? JSON.parse(gcp.saJson) : null; } catch (_) {}
                   return (
-                    <div style={{ marginBottom:"14px", background:"rgba(0,0,0,.03)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"11px", padding:"12px 16px", display:"flex", flexDirection:"column", gap:"11px" }}>
-                      <div style={{ fontSize:"10px", letterSpacing:".12em", color:T.faint, textTransform:"uppercase" }}>Google mode</div>
+                    <div style={{ marginBottom:"14px", background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", padding:"14px 16px", boxShadow:T.shadow, display:"flex", flexDirection:"column", gap:"11px" }}>
+                      <div style={{ fontSize:fs(10), letterSpacing:".12em", color:T.faint, textTransform:"uppercase" }}>Google mode</div>
                       <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
                         {[
                           { id:"free",     label:"Free",           note:"No key · may be rate-limited" },
@@ -4838,8 +5090,8 @@ export default function PDFTools() {
                           { id:"advanced", label:"Cloud Advanced", note:"Translation LLM · keeps PDF layout" },
                         ].map(m => (
                           <button key={m.id} onClick={() => setGcp({ mode: m.id })} style={{ ...seg(gcp.mode === m.id), minWidth:"150px" }}>
-                            <div style={{ fontSize:"12.5px", fontWeight:600, color: gcp.mode === m.id ? T.accent : T.text }}>{m.label}</div>
-                            <div style={{ fontSize:"10.5px", color:T.faint, marginTop:"2px" }}>{m.note}</div>
+                            <div style={{ fontSize:fs(12.5), fontWeight:600, color: gcp.mode === m.id ? T.accent : T.text }}>{m.label}</div>
+                            <div style={{ fontSize:fs(10.5), color:T.faint, marginTop:"2px" }}>{m.note}</div>
                           </button>
                         ))}
                       </div>
@@ -4854,7 +5106,7 @@ export default function PDFTools() {
                           <div>
                             <div style={lab}>Service-account key (.json) — role “Cloud Translation API User”</div>
                             <div style={{ display:"flex", gap:"8px", alignItems:"center", flexWrap:"wrap" }}>
-                              <label style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 12px", borderRadius:"8px", border:`1px solid ${T.border}`, background:T.surface, color:T.text, cursor:"pointer", fontSize:"12px" }}>
+                              <label style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 12px", borderRadius:"8px", border:`1px solid ${T.border}`, background:T.surface, color:T.text, cursor:"pointer", fontSize:fs(12) }}>
                                 <Icon name="file" size={14}/>{sa ? "Replace key…" : "Choose key file…"}
                                 <input type="file" accept=".json,application/json" style={{ display:"none" }} onChange={async e => {
                                   const f = e.target.files && e.target.files[0]; e.target.value = "";
@@ -4864,9 +5116,9 @@ export default function PDFTools() {
                                   catch (_) { setError("That file is not a JSON key."); }
                                 }}/>
                               </label>
-                              {sa ? <span style={{ fontSize:"11.5px", color:T.good }}>✓ {sa.client_email}</span>
-                                  : <span style={{ fontSize:"11px", color:T.faintest }}>or paste an access token below</span>}
-                              {sa && <button onClick={() => setGcp({ saJson: "" })} style={{ background:"none", border:"none", color:T.bad, cursor:"pointer", fontSize:"11.5px" }}>Remove</button>}
+                              {sa ? <span style={{ fontSize:fs(11.5), color:T.good }}>✓ {sa.client_email}</span>
+                                  : <span style={{ fontSize:fs(11), color:T.faintest }}>or paste an access token below</span>}
+                              {sa && <button onClick={() => setGcp({ saJson: "" })} style={{ background:"none", border:"none", color:T.bad, cursor:"pointer", fontSize:fs(11.5) }}>Remove</button>}
                             </div>
                           </div>
                           {!sa && (
@@ -4887,16 +5139,16 @@ export default function PDFTools() {
                           </div>
                           <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
                             <button onClick={() => setGcp({ output: "pdf" })} style={{ ...seg(gcp.output === "pdf"), minWidth:"180px" }}>
-                              <div style={{ fontSize:"12.5px", fontWeight:600, color: gcp.output === "pdf" ? T.accent : T.text }}>Translated PDF</div>
-                              <div style={{ fontSize:"10.5px", color:T.faint, marginTop:"2px" }}>Same layout, images & fonts · ≤ 20 MB</div>
+                              <div style={{ fontSize:fs(12.5), fontWeight:600, color: gcp.output === "pdf" ? T.accent : T.text }}>Translated PDF</div>
+                              <div style={{ fontSize:fs(10.5), color:T.faint, marginTop:"2px" }}>Same layout, images & fonts · ≤ 20 MB</div>
                             </button>
                             <button onClick={() => setGcp({ output: "text" })} style={{ ...seg(gcp.output === "text"), minWidth:"180px" }}>
-                              <div style={{ fontSize:"12.5px", fontWeight:600, color: gcp.output === "text" ? T.accent : T.text }}>Translated text</div>
-                              <div style={{ fontSize:"10.5px", color:T.faint, marginTop:"2px" }}>Readable HTML page, any length</div>
+                              <div style={{ fontSize:fs(12.5), fontWeight:600, color: gcp.output === "text" ? T.accent : T.text }}>Translated text</div>
+                              <div style={{ fontSize:fs(10.5), color:T.faint, marginTop:"2px" }}>Readable HTML page, any length</div>
                             </button>
                           </div>
                           {gcp.output === "text" ? (
-                            <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:"12px", color:T.dim }}>
+                            <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:fs(12), color:T.dim }}>
                               Model
                               <select value={gcp.model} onChange={e => setGcp({ model: e.target.value })} style={{ ...inp, width:"auto", padding:"6px 8px" }}>
                                 <option value="llm">Translation LLM (best quality)</option>
@@ -4904,7 +5156,7 @@ export default function PDFTools() {
                               </select>
                             </div>
                           ) : (
-                            <label style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:"12px", color:T.dim, cursor:"pointer" }}>
+                            <label style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:fs(12), color:T.dim, cursor:"pointer" }}>
                               <input type="checkbox" checked={gcp.nativeOnly} onChange={e => setGcp({ nativeOnly: e.target.checked })} style={{ accentColor:T.accent }}/>
                               Text-based PDF (up to 300 pages). Untick for scanned PDFs (up to 20 pages).
                             </label>
@@ -4913,15 +5165,15 @@ export default function PDFTools() {
                       )}
                       {gcp.mode !== "free" && (
                         <div style={{ display:"flex", alignItems:"flex-start", gap:"8px", flexWrap:"wrap", justifyContent:"space-between" }}>
-                          <label style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:"11.5px", color:T.dim, cursor:"pointer" }}>
+                          <label style={{ display:"flex", alignItems:"center", gap:"7px", fontSize:fs(11.5), color:T.dim, cursor:"pointer" }}>
                             <input type="checkbox" checked={gcp.remember} onChange={e => setGcp({ remember: e.target.checked })} style={{ accentColor:T.accent }}/>
                             Remember on this computer
                           </label>
-                          <a href="https://cloud.google.com/translate/docs/setup" target="_blank" rel="noreferrer" style={{ fontSize:"11.5px", color:T.accent }}>Google Cloud setup guide ↗</a>
+                          <a href="https://cloud.google.com/translate/docs/setup" target="_blank" rel="noreferrer" style={{ fontSize:fs(11.5), color:T.accent }}>Google Cloud setup guide ↗</a>
                         </div>
                       )}
                       {gcp.mode !== "free" && (
-                        <div style={{ fontSize:"10.5px", color:T.faintest, lineHeight:1.5 }}>
+                        <div style={{ fontSize:fs(10.5), color:T.faintest, lineHeight:1.5 }}>
                           Google Cloud bills your project for Cloud Translation (text per character, documents per page). Keys stay on this computer and are only sent to Google.
                         </div>
                       )}
@@ -4931,8 +5183,8 @@ export default function PDFTools() {
 
                 {/* API Key — only for the Claude engine. Includes a saved-keys picker. */}
                 {options.translateEngine==="claude" && (
-                <div style={{ marginBottom:"14px", background:"rgba(0,0,0,.03)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"11px", padding:"12px 16px" }}>
-                  <div style={{ fontSize:"10px", letterSpacing:".12em", color:"#8C8C88", textTransform:"uppercase", marginBottom:"8px" }}>Anthropic API Key</div>
+                <div style={{ marginBottom:"14px", background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", padding:"14px 16px", boxShadow:T.shadow }}>
+                  <div style={{ fontSize:fs(10.5), letterSpacing:".1em", color:T.faint, fontWeight:600, textTransform:"uppercase", marginBottom:"8px" }}>Anthropic API Key</div>
 
                   {/* Saved keys — pick instead of retyping */}
                   {savedKeys.length > 0 && (
@@ -4941,14 +5193,14 @@ export default function PDFTools() {
                         const active = k.key === apiKey.trim();
                         return (
                           <span key={k.key} style={{ display:"flex", alignItems:"center", gap:"6px", padding:"5px 8px 5px 10px", borderRadius:"7px",
-                            border:`1px solid ${active ? "#D81F3F" : "rgba(0,0,0,.12)"}`, background: active ? "rgba(216,31,63,.1)" : "rgba(0,0,0,.03)" }}>
+                            border:`1px solid ${active ? "var(--accent)" : "rgba(var(--ink-rgb),.12)"}`, background: active ? "rgba(var(--accent-rgb),.1)" : "rgba(var(--ink-rgb),.03)" }}>
                             <button onClick={()=>{ setApiKey(k.key); try { localStorage.setItem("anthropic_api_key", k.key); } catch(_){} }}
-                              title="Use this key" style={{ background:"none", border:"none", cursor:"pointer", fontSize:"12px", fontFamily:"inherit",
-                              color: active ? "#D81F3F" : "#5C5C5A", fontWeight: active ? 600 : 400, padding:0 }}>
-                              {active ? "✓ " : ""}{k.label} <span style={{ color:"#B6B5B0", fontFamily:T.mono }}>…{k.key.slice(-4)}</span>
+                              title="Use this key" style={{ background:"none", border:"none", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit",
+                              color: active ? "var(--accent)" : "var(--dim)", fontWeight: active ? 600 : 400, padding:0 }}>
+                              {active ? "✓ " : ""}{k.label} <span style={{ color:"var(--faintest)", fontFamily:T.mono }}>…{k.key.slice(-4)}</span>
                             </button>
-                            <button onClick={()=>removeSavedKey(k.key)} title="Remove saved key" style={{ background:"none", border:"none", cursor:"pointer", color:"#B6B5B0", fontSize:"12px", padding:0, lineHeight:1 }}
-                              onMouseEnter={e=>e.currentTarget.style.color="#B01E2E"} onMouseLeave={e=>e.currentTarget.style.color="#B6B5B0"}>✕</button>
+                            <button onClick={()=>removeSavedKey(k.key)} title="Remove saved key" style={{ background:"none", border:"none", cursor:"pointer", color:"var(--faintest)", fontSize:fs(12), padding:0, lineHeight:1 }}
+                              onMouseEnter={e=>e.currentTarget.style.color="var(--bad)"} onMouseLeave={e=>e.currentTarget.style.color="var(--faintest)"}>✕</button>
                           </span>
                         );
                       })}
@@ -4964,29 +5216,29 @@ export default function PDFTools() {
                         setApiKey(e.target.value);
                         try { if (e.target.value.trim()) localStorage.setItem("anthropic_api_key", e.target.value.trim()); else localStorage.removeItem("anthropic_api_key"); } catch (_) {}
                       }}
-                      style={{ flex:1, padding:"8px 12px", borderRadius:"8px", background:"rgba(0,0,0,.04)", border:"1px solid rgba(0,0,0,.12)", color:"#1A1A1C", fontSize:"13px", fontFamily:T.mono, outline:"none" }}
+                      style={{ flex:1, padding:"8px 12px", borderRadius:"8px", background:"rgba(var(--ink-rgb),.04)", border:"1px solid rgba(var(--ink-rgb),.12)", color:"var(--text)", fontSize:fs(13), fontFamily:T.mono, outline:"none" }}
                     />
-                    <button onClick={()=>setShowKey(s=>!s)} title={showKey?"Hide key":"Show key"} style={{ padding:"7px 10px", borderRadius:"8px", border:"1px solid rgba(0,0,0,.12)", background:"rgba(0,0,0,.04)", color:"#8C8C88", cursor:"pointer", fontSize:"13px", flexShrink:0 }}>
+                    <button onClick={()=>setShowKey(s=>!s)} title={showKey?"Hide key":"Show key"} style={{ padding:"7px 10px", borderRadius:"8px", border:"1px solid rgba(var(--ink-rgb),.12)", background:"rgba(var(--ink-rgb),.04)", color:"var(--faint)", cursor:"pointer", fontSize:fs(13), flexShrink:0 }}>
                       {showKey ? "Hide" : "Show"}
                     </button>
-                    {apiKey && <button onClick={()=>{ setApiKey(""); try { localStorage.removeItem("anthropic_api_key"); } catch (_) {} }} title="Clear key" style={{ padding:"7px 10px", borderRadius:"8px", border:"1px solid rgba(176,30,46,.2)", background:"rgba(176,30,46,.08)", color:"#B01E2E", cursor:"pointer", fontSize:"12px", flexShrink:0 }}>✕</button>}
+                    {apiKey && <button onClick={()=>{ setApiKey(""); try { localStorage.removeItem("anthropic_api_key"); } catch (_) {} }} title="Clear key" style={{ padding:"7px 10px", borderRadius:"8px", border:"1px solid rgba(var(--bad-rgb),.2)", background:"rgba(var(--bad-rgb),.08)", color:"var(--bad)", cursor:"pointer", fontSize:fs(12), flexShrink:0 }}>✕</button>}
                   </div>
 
                   <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginTop:"6px", gap:"8px" }}>
-                    <div style={{ fontSize:"10px", color:"#B6B5B0" }}>
+                    <div style={{ fontSize:fs(10), color:"var(--faintest)" }}>
                       {apiKey ? "Key saved in this browser" : "No key needed here. Paste your key only when running this file elsewhere."}
                     </div>
                     {apiKey.trim() && !savedKeys.some(k=>k.key===apiKey.trim()) && (keyLabel === null ? (
-                      <button onClick={() => setKeyLabel(`Key …${apiKey.trim().slice(-4)}`)} style={{ flexShrink:0, padding:"5px 12px", borderRadius:"7px", border:"1px solid rgba(216,31,63,.35)", background:"rgba(216,31,63,.08)", color:"#D81F3F", cursor:"pointer", fontSize:"11px", fontWeight:600, fontFamily:"inherit" }}>
+                      <button onClick={() => setKeyLabel(`Key …${apiKey.trim().slice(-4)}`)} style={{ flexShrink:0, padding:"5px 12px", borderRadius:"7px", border:"1px solid rgba(var(--accent-rgb),.35)", background:"rgba(var(--accent-rgb),.08)", color:"var(--accent)", cursor:"pointer", fontSize:fs(11), fontWeight:600, fontFamily:"inherit" }}>
                         + Save this key
                       </button>
                     ) : (
                       <div style={{ display:"flex", alignItems:"center", gap:"5px", flexShrink:0 }}>
                         <input autoFocus value={keyLabel} onChange={e => setKeyLabel(e.target.value)} placeholder="Name (e.g. Work)"
                           onKeyDown={e => { if (e.key === "Enter") saveCurrentKey(keyLabel); if (e.key === "Escape") setKeyLabel(null); }}
-                          style={{ width:"130px", padding:"4px 8px", borderRadius:"6px", border:"1px solid rgba(0,0,0,.16)", fontSize:"11.5px", fontFamily:"inherit", outline:"none" }}/>
-                        <button onClick={() => saveCurrentKey(keyLabel)} style={{ padding:"4px 10px", borderRadius:"6px", border:"none", background:"#D81F3F", color:"#fff", cursor:"pointer", fontSize:"11px", fontWeight:600, fontFamily:"inherit" }}>Save</button>
-                        <button onClick={() => setKeyLabel(null)} style={{ padding:"4px 8px", borderRadius:"6px", border:"1px solid rgba(0,0,0,.12)", background:"transparent", color:"#8C8C88", cursor:"pointer", fontSize:"11px", fontFamily:"inherit" }}>Cancel</button>
+                          style={{ width:"130px", padding:"4px 8px", borderRadius:"6px", border:"1px solid rgba(var(--ink-rgb),.16)", fontSize:fs(11.5), fontFamily:"inherit", outline:"none" }}/>
+                        <button onClick={() => saveCurrentKey(keyLabel)} style={{ padding:"4px 10px", borderRadius:"6px", border:"none", background:T.accentSolid, color:"#fff", cursor:"pointer", fontSize:fs(11), fontWeight:600, fontFamily:"inherit" }}>Save</button>
+                        <button onClick={() => setKeyLabel(null)} style={{ padding:"4px 8px", borderRadius:"6px", border:"1px solid rgba(var(--ink-rgb),.12)", background:"transparent", color:"var(--faint)", cursor:"pointer", fontSize:fs(11), fontFamily:"inherit" }}>Cancel</button>
                       </div>
                     ))}
                   </div>
@@ -4997,9 +5249,9 @@ export default function PDFTools() {
 
               {/* Drop zone */}
               <div onDragOver={e=>{e.preventDefault();setDropZoneDrag(true);}} onDragLeave={()=>setDropZoneDrag(false)} onDrop={handleDropZone} onClick={()=>fileInputRef.current.click()}
-                style={{ border:`1.5px dashed ${dropZoneDrag?T.accent:T.borderUp}`, borderRadius:"13px", padding:"26px", textAlign:"center", cursor:"pointer", background:dropZoneDrag?T.accentBg:"rgba(0,0,0,.02)", marginBottom:"14px", transition:"all .2s" }}>
+                style={{ border:`1.5px dashed ${dropZoneDrag?T.accent:T.borderUp}`, borderRadius:"13px", padding:"26px", textAlign:"center", cursor:"pointer", background:dropZoneDrag?T.accentBg:T.surface, marginBottom:"14px", transition:"all .2s" }}>
                 <div style={{ display:"flex", justifyContent:"center", marginBottom:"9px", color:dropZoneDrag?T.accent:T.faint }}><Icon name={activeTool==="img2pdf"?"image":activeTool==="word2pdf"?"word":"plus"} size={26} stroke={1.5}/></div>
-                <div style={{ color:T.dim, fontSize:"13.5px" }}>
+                <div style={{ color:T.dim, fontSize:fs(13.5) }}>
                   {activeTool==="img2pdf"
                     ? <>Drop images (JPG, PNG, JPEG), or <span style={{ color:T.accent }}>browse files</span></>
                     : activeTool==="word2pdf"
@@ -5016,10 +5268,10 @@ export default function PDFTools() {
               {files.length > 0 && (
                 <div style={{ display:"flex", flexDirection:"column", gap:"7px", marginBottom:"16px", animation:"fadeIn .3s" }} onDragEnd={()=>setDragOverIdx(null)}>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"2px" }}>
-                    <div style={{ fontSize:"10px", letterSpacing:".12em", color:"#B6B5B0", textTransform:"uppercase" }}>
-                      {files.length} file{files.length>1?"s":""} {(activeTool==="merge"||activeTool==="img2pdf")&&files.length>1&&<span style={{color:"#8C8C88"}}>— drag to reorder</span>}
+                    <div style={{ fontSize:fs(10), letterSpacing:".12em", color:"var(--faintest)", textTransform:"uppercase" }}>
+                      {files.length} file{files.length>1?"s":""} {(activeTool==="merge"||activeTool==="img2pdf")&&files.length>1&&<span style={{color:"var(--faint)"}}>— drag to reorder</span>}
                     </div>
-                    <button onClick={()=>setFiles([])} style={{ background:"none", border:"none", color:"#8C8C88", cursor:"pointer", fontSize:"12px" }}>Clear all</button>
+                    <button onClick={()=>setFiles([])} style={{ background:"none", border:"none", color:"var(--faint)", cursor:"pointer", fontSize:fs(12) }}>Clear all</button>
                   </div>
                   {files.map((f,i) => (
                     <FileChip key={`${f.name}-${f.size}-${i}`} file={f} index={i} total={files.length}
@@ -5029,8 +5281,8 @@ export default function PDFTools() {
               )}
 
               {/* Options */}
-              <div style={{ background:"rgba(0,0,0,.03)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"12px", padding:"16px 18px", marginBottom:"16px" }}>
-                <div style={{ fontSize:"10px", letterSpacing:".12em", color:"#B6B5B0", textTransform:"uppercase", marginBottom:"12px" }}>Options</div>
+              <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:"14px", padding:"16px 18px", boxShadow:T.shadow, marginBottom:"16px" }}>
+                <div style={{ fontSize:fs(10.5), letterSpacing:".1em", color:T.faint, fontWeight:600, textTransform:"uppercase", marginBottom:"12px" }}>Options</div>
                 {activeTool==="split"&&(
                   <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
                     <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
@@ -5039,22 +5291,22 @@ export default function PDFTools() {
                         {id:"halves", label:"Split in half"},
                         {id:"ranges", label:"Custom ranges"},
                       ].map(m=>(
-                        <button key={m.id} onClick={()=>setOptions(o=>({...o,splitMode:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.splitMode===m.id?"#D81F3F":"rgba(0,0,0,.10)", background:options.splitMode===m.id?"rgba(216,31,63,.1)":"transparent", color:options.splitMode===m.id?"#D81F3F":"#8C8C88", cursor:"pointer", fontSize:"12px", fontFamily:"inherit" }}>{m.label}</button>
+                        <button key={m.id} onClick={()=>setOptions(o=>({...o,splitMode:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.splitMode===m.id?"var(--accent)":"rgba(var(--ink-rgb),.10)", background:options.splitMode===m.id?"rgba(var(--accent-rgb),.1)":"transparent", color:options.splitMode===m.id?"var(--accent)":"var(--faint)", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit" }}>{m.label}</button>
                       ))}
                     </div>
                     {options.splitMode==="ranges"&&(
                       <div>
                         <input value={options.pages} onChange={e=>setOptions(o=>({...o,pages:e.target.value}))} placeholder="e.g. 1-3, 4-6, 7 — each group → separate file" style={inputStyle}/>
-                        <div style={{fontSize:"11px",color:"#B6B5B0",marginTop:"6px"}}>Each comma-separated range becomes its own PDF file.</div>
+                        <div style={{fontSize:fs(11),color:"var(--faintest)",marginTop:"6px"}}>Each comma-separated range becomes its own PDF file.</div>
                       </div>
                     )}
-                    {options.splitMode==="pages"&&<div style={{fontSize:"11px",color:"#B6B5B0"}}>Each page will be saved as a separate PDF file.</div>}
-                    {options.splitMode==="halves"&&<div style={{fontSize:"11px",color:"#B6B5B0"}}>Splits the PDF into two equal halves.</div>}
+                    {options.splitMode==="pages"&&<div style={{fontSize:fs(11),color:"var(--faintest)"}}>Each page will be saved as a separate PDF file.</div>}
+                    {options.splitMode==="halves"&&<div style={{fontSize:fs(11),color:"var(--faintest)"}}>Splits the PDF into two equal halves.</div>}
                   </div>
                 )}
                 {activeTool==="translate"&&(
                   <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
-                    <div style={{ fontSize:"11px", color:"#B6B5B0", fontStyle:"italic", lineHeight:1.5 }}>
+                    <div style={{ fontSize:fs(11), color:"var(--faintest)", fontStyle:"italic", lineHeight:1.5 }}>
                       Long documents are split into chunks and translated sequentially.<br/>
                       Works best with text-based PDFs. Scanned (image-only) PDFs cannot be translated.
                     </div>
@@ -5063,31 +5315,31 @@ export default function PDFTools() {
                 {activeTool==="img2pdf"&&(
                   <div style={{ display:"flex", flexDirection:"column", gap:"14px" }}>
                     <div>
-                      <div style={{ color:"#8C8C88", fontSize:"12px", marginBottom:"8px" }}>Page sizing</div>
+                      <div style={{ color:"var(--faint)", fontSize:fs(12), marginBottom:"8px" }}>Page sizing</div>
                       <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
                         {[
                           {id:"fit", label:"Page matches image"},
                           {id:"a4",  label:"Fit onto A4 page"},
                         ].map(m=>(
-                          <button key={m.id} onClick={()=>setOptions(o=>({...o,imgFit:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgFit===m.id?"#D81F3F":"rgba(0,0,0,.10)", background:options.imgFit===m.id?"rgba(216,31,63,.1)":"transparent", color:options.imgFit===m.id?"#D81F3F":"#8C8C88", cursor:"pointer", fontSize:"12px", fontFamily:"inherit" }}>{m.label}</button>
+                          <button key={m.id} onClick={()=>setOptions(o=>({...o,imgFit:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgFit===m.id?"var(--accent)":"rgba(var(--ink-rgb),.10)", background:options.imgFit===m.id?"rgba(var(--accent-rgb),.1)":"transparent", color:options.imgFit===m.id?"var(--accent)":"var(--faint)", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit" }}>{m.label}</button>
                         ))}
                       </div>
                     </div>
                     {options.imgFit==="a4"&&(
                       <div>
-                        <div style={{ color:"#8C8C88", fontSize:"12px", marginBottom:"8px" }}>Orientation</div>
+                        <div style={{ color:"var(--faint)", fontSize:fs(12), marginBottom:"8px" }}>Orientation</div>
                         <div style={{ display:"flex", gap:"8px" }}>
                           {[
                             {id:"auto",      label:"Auto (match image)"},
                             {id:"portrait",  label:"Portrait"},
                             {id:"landscape", label:"Landscape"},
                           ].map(m=>(
-                            <button key={m.id} onClick={()=>setOptions(o=>({...o,imgOrient:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgOrient===m.id?"#D81F3F":"rgba(0,0,0,.10)", background:options.imgOrient===m.id?"rgba(216,31,63,.1)":"transparent", color:options.imgOrient===m.id?"#D81F3F":"#8C8C88", cursor:"pointer", fontSize:"12px", fontFamily:"inherit" }}>{m.label}</button>
+                            <button key={m.id} onClick={()=>setOptions(o=>({...o,imgOrient:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgOrient===m.id?"var(--accent)":"rgba(var(--ink-rgb),.10)", background:options.imgOrient===m.id?"rgba(var(--accent-rgb),.1)":"transparent", color:options.imgOrient===m.id?"var(--accent)":"var(--faint)", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit" }}>{m.label}</button>
                           ))}
                         </div>
                       </div>
                     )}
-                    <div style={{ fontSize:"11px", color:"#B6B5B0", fontStyle:"italic", lineHeight:1.5 }}>
+                    <div style={{ fontSize:fs(11), color:"var(--faintest)", fontStyle:"italic", lineHeight:1.5 }}>
                       Each image becomes one page, in the order shown above. Drag the chips to reorder.
                     </div>
                   </div>
@@ -5095,30 +5347,30 @@ export default function PDFTools() {
                 {activeTool==="pdf2img"&&(
                   <div style={{ display:"flex", flexDirection:"column", gap:"14px" }}>
                     <div>
-                      <div style={{ color:"#8C8C88", fontSize:"12px", marginBottom:"8px" }}>Image format</div>
+                      <div style={{ color:"var(--faint)", fontSize:fs(12), marginBottom:"8px" }}>Image format</div>
                       <div style={{ display:"flex", gap:"8px" }}>
                         {[
                           {id:"png",  label:"PNG (lossless)"},
                           {id:"jpeg", label:"JPG (smaller)"},
                         ].map(m=>(
-                          <button key={m.id} onClick={()=>setOptions(o=>({...o,imgFormat:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgFormat===m.id?"#D81F3F":"rgba(0,0,0,.10)", background:options.imgFormat===m.id?"rgba(216,31,63,.1)":"transparent", color:options.imgFormat===m.id?"#D81F3F":"#8C8C88", cursor:"pointer", fontSize:"12px", fontFamily:"inherit" }}>{m.label}</button>
+                          <button key={m.id} onClick={()=>setOptions(o=>({...o,imgFormat:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgFormat===m.id?"var(--accent)":"rgba(var(--ink-rgb),.10)", background:options.imgFormat===m.id?"rgba(var(--accent-rgb),.1)":"transparent", color:options.imgFormat===m.id?"var(--accent)":"var(--faint)", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit" }}>{m.label}</button>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <div style={{ color:"#8C8C88", fontSize:"12px", marginBottom:"8px" }}>Resolution</div>
+                      <div style={{ color:"var(--faint)", fontSize:fs(12), marginBottom:"8px" }}>Resolution</div>
                       <div style={{ display:"flex", gap:"8px" }}>
                         {[
                           {id:"1", label:"1× (screen)"},
                           {id:"2", label:"2× (sharp)"},
                           {id:"3", label:"3× (print)"},
                         ].map(m=>(
-                          <button key={m.id} onClick={()=>setOptions(o=>({...o,imgQuality:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgQuality===m.id?"#D81F3F":"rgba(0,0,0,.10)", background:options.imgQuality===m.id?"rgba(216,31,63,.1)":"transparent", color:options.imgQuality===m.id?"#D81F3F":"#8C8C88", cursor:"pointer", fontSize:"12px", fontFamily:"inherit" }}>{m.label}</button>
+                          <button key={m.id} onClick={()=>setOptions(o=>({...o,imgQuality:m.id}))} style={{ padding:"6px 14px", borderRadius:"8px", border:"1px solid", borderColor:options.imgQuality===m.id?"var(--accent)":"rgba(var(--ink-rgb),.10)", background:options.imgQuality===m.id?"rgba(var(--accent-rgb),.1)":"transparent", color:options.imgQuality===m.id?"var(--accent)":"var(--faint)", cursor:"pointer", fontSize:fs(12), fontFamily:"inherit" }}>{m.label}</button>
                         ))}
                       </div>
                     </div>
                     <input value={options.pages} onChange={e=>setOptions(o=>({...o,pages:e.target.value}))} placeholder="Pages e.g. 1-3, 5 (blank = all)" style={inputStyle}/>
-                    <div style={{ fontSize:"11px", color:"#B6B5B0", fontStyle:"italic", lineHeight:1.5 }}>
+                    <div style={{ fontSize:fs(11), color:"var(--faintest)", fontStyle:"italic", lineHeight:1.5 }}>
                       Each selected page is exported as its own image file.
                     </div>
                   </div>
@@ -5127,29 +5379,29 @@ export default function PDFTools() {
                   <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
                     {!nativeApi && (
                       <div>
-                        <div style={{ color:T.faint, fontSize:"12px", marginBottom:"7px" }}>LibreOffice conversion server</div>
+                        <div style={{ color:T.faint, fontSize:fs(12), marginBottom:"7px" }}>LibreOffice conversion server</div>
                         <div style={{ display:"flex", gap:"8px" }}>
                           <input value={options.convertServer} onChange={e=>setOptions(o=>({...o,convertServer:e.target.value}))}
                             onBlur={() => checkConverter(false)}
-                            placeholder="http://localhost:3000" style={{ ...inputStyle, fontFamily:T.mono, fontSize:"12px", flex:1 }}/>
-                          <button onClick={() => checkConverter(true)} style={{ padding:"0 14px", borderRadius:"8px", border:`1px solid ${T.border}`, background:"#fff", color:T.dim, cursor:"pointer", fontSize:"12px", fontFamily:T.ui, whiteSpace:"nowrap" }}>Test connection</button>
+                            placeholder="http://localhost:3000" style={{ ...inputStyle, fontFamily:T.mono, fontSize:fs(12), flex:1 }}/>
+                          <button onClick={() => checkConverter(true)} style={{ padding:"0 14px", borderRadius:"8px", border:`1px solid ${T.border}`, background:"var(--surface)", color:T.dim, cursor:"pointer", fontSize:fs(12), fontFamily:T.ui, whiteSpace:"nowrap" }}>Test connection</button>
                         </div>
                       </div>
                     )}
                     {/* Status of LibreOffice / the server */}
                     {convStatus && (
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:"12px", padding:"8px 12px", borderRadius:"9px",
-                        background: convStatus.checking ? "rgba(0,0,0,.03)" : convStatus.ok ? "rgba(31,138,83,.07)" : "rgba(176,30,46,.06)",
-                        border: `1px solid ${convStatus.checking ? T.border : convStatus.ok ? "rgba(31,138,83,.25)" : "rgba(176,30,46,.22)"}`,
+                      <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:fs(12), padding:"8px 12px", borderRadius:"9px",
+                        background: convStatus.checking ? "rgba(var(--ink-rgb),.03)" : convStatus.ok ? "rgba(var(--good-rgb),.07)" : "rgba(var(--bad-rgb),.06)",
+                        border: `1px solid ${convStatus.checking ? T.border : convStatus.ok ? "rgba(var(--good-rgb),.25)" : "rgba(var(--bad-rgb),.22)"}`,
                         color: convStatus.checking ? T.faint : convStatus.ok ? T.good : T.bad }}>
                         <Icon name={convStatus.checking ? "spinner" : convStatus.ok ? "check" : "alert"} size={14}/>
                         <span>{convStatus.checking ? "Checking LibreOffice…" : (nativeApi && convStatus.ok ? "LibreOffice ready · " : "") + convStatus.text}</span>
-                        {nativeApi && !convStatus.checking && <button onClick={() => checkConverter(true)} style={{ marginLeft:"auto", background:"none", border:"none", color:T.dim, cursor:"pointer", fontSize:"11.5px", textDecoration:"underline" }}>Check again</button>}
+                        {nativeApi && !convStatus.checking && <button onClick={() => checkConverter(true)} style={{ marginLeft:"auto", background:"none", border:"none", color:T.dim, cursor:"pointer", fontSize:fs(11.5), textDecoration:"underline" }}>Check again</button>}
                       </div>
                     )}
-                    <div style={{ display:"flex", gap:"9px", alignItems:"flex-start", background:T.accentBg, border:`1px solid rgba(216,31,63,.2)`, borderRadius:"10px", padding:"11px 13px" }}>
+                    <div style={{ display:"flex", gap:"9px", alignItems:"flex-start", background:T.accentBg, border:`1px solid rgba(var(--accent-rgb),.2)`, borderRadius:"10px", padding:"11px 13px" }}>
                       <span style={{ color:T.accent, display:"flex", marginTop:"1px" }}><Icon name="alert" size={15}/></span>
-                      <div style={{ fontSize:"11.5px", color:T.dim, lineHeight:1.6 }}>
+                      <div style={{ fontSize:fs(11.5), color:T.dim, lineHeight:1.6 }}>
                         {activeTool==="word2pdf"
                           ? "Converts DOCX/DOC/ODT/RTF to PDF with full layout fidelity."
                           : "Converts a PDF into an editable Word document (best for text-based PDFs; scanned pages stay images)."}
@@ -5161,24 +5413,24 @@ export default function PDFTools() {
                     </div>
                   </div>
                 )}
-                {["merge","extract"].includes(activeTool)&&<div style={{ color:"#B6B5B0", fontSize:"13px", fontStyle:"italic" }}>No additional options needed.</div>}
+                {["merge","extract"].includes(activeTool)&&<div style={{ color:"var(--faintest)", fontSize:fs(13), fontStyle:"italic" }}>No additional options needed.</div>}
               </div>
 
               {showOutputName&&(
                 <div style={{ marginBottom:"16px" }}>
-                  <label style={{ display:"block", fontSize:"11px", letterSpacing:".1em", color:"#8C8C88", textTransform:"uppercase", marginBottom:"7px" }}>
+                  <label style={{ display:"block", fontSize:fs(11), letterSpacing:".1em", color:"var(--faint)", textTransform:"uppercase", marginBottom:"7px" }}>
                     {activeTool==="pdf2img" ? "Output filename prefix" : "Output filename"}
                   </label>
                   <div style={{ display:"flex", alignItems:"center" }}>
                     <input value={outputName} onChange={e=>setOutputName(e.target.value)} placeholder={activeTool==="pdf2img"?"e.g. page":"e.g. project-final"} style={{ ...inputStyle, borderRadius:"8px 0 0 8px", flex:1 }}/>
-                    <span style={{ padding:"10px 14px", background:"rgba(0,0,0,.04)", border:"1px solid rgba(0,0,0,.12)", borderLeft:"none", borderRadius:"0 8px 8px 0", color:"#8C8C88", fontSize:"13px" }}>
+                    <span style={{ padding:"10px 14px", background:"rgba(var(--ink-rgb),.04)", border:"1px solid rgba(var(--ink-rgb),.12)", borderLeft:"none", borderRadius:"0 8px 8px 0", color:"var(--faint)", fontSize:fs(13) }}>
                       {activeTool==="pdf2img" ? `_N.${options.imgFormat==="jpeg"?"jpg":"png"}` : activeTool==="pdf2word" ? ".docx" : ".pdf"}
                     </span>
                   </div>
                 </div>
               )}
 
-              {error&&<div style={{ display:"flex", alignItems:"center", gap:"9px", background:"rgba(176,30,46,.08)", border:"1px solid rgba(176,30,46,.2)", borderRadius:"10px", padding:"12px 16px", marginBottom:"14px", color:T.bad, fontSize:"13px" }}><Icon name="alert" size={16}/>{error}</div>}
+              {error&&<div style={{ display:"flex", alignItems:"center", gap:"9px", background:"rgba(var(--bad-rgb),.08)", border:"1px solid rgba(var(--bad-rgb),.2)", borderRadius:"10px", padding:"12px 16px", marginBottom:"14px", color:T.bad, fontSize:fs(13) }}><Icon name="alert" size={16}/>{error}</div>}
 
               {/* Cancel button — only shown while translation is streaming */}
               {loading && activeTool==="translate" ? (
@@ -5189,60 +5441,60 @@ export default function PDFTools() {
                   setLoading(false);
                   setResult(null);
                   setError("");
-                }} style={{ width:"100%", padding:"13px", borderRadius:"10px", background:"rgba(176,30,46,.08)", border:"1px solid rgba(176,30,46,.35)", cursor:"pointer", color:T.bad, fontFamily:T.ui, fontSize:"14px", fontWeight:600, transition:"all .2s", display:"flex", alignItems:"center", justifyContent:"center", gap:"9px" }}>
+                }} style={{ width:"100%", padding:"13px", borderRadius:"10px", background:"rgba(var(--bad-rgb),.08)", border:"1px solid rgba(var(--bad-rgb),.35)", cursor:"pointer", color:T.bad, fontFamily:T.ui, fontSize:fs(14), fontWeight:600, transition:"all .2s", display:"flex", alignItems:"center", justifyContent:"center", gap:"9px" }}>
                   <Icon name="close" size={16}/> Cancel translation
                 </button>
               ) : (
-                <button onClick={runTool} disabled={loading} style={{ width:"100%", padding:"13px", borderRadius:"10px", background:loading?T.accentBg:T.accent, border:"none", cursor:loading?"not-allowed":"pointer", color:loading?T.accent:"#FFFFFF", fontFamily:T.ui, fontSize:"14px", fontWeight:600, transition:"all .2s", display:"flex", alignItems:"center", justifyContent:"center", gap:"9px" }}>
+                <button className="pt-btn primary lg" onClick={runTool} disabled={loading} style={{ width:"100%", opacity:1, cursor: loading ? "progress" : "pointer" }}>
                   {loading ? <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={16}/></span>Processing{progress ? ` · ${progress}` : "…"}</> : <>Run {activeTData.label}</>}
                 </button>
               )}
 
               {result&&(
-                <div style={{ marginTop:"16px", background:T.goodBg, border:"1px solid rgba(31,138,83,.2)", borderRadius:"12px", padding:"18px", animation:"fadeIn .4s" }}>
+                <div style={{ marginTop:"16px", background:T.goodBg, border:"1px solid rgba(var(--good-rgb),.2)", borderRadius:"12px", padding:"18px", animation:"fadeIn .4s" }}>
                   {result.translating && (
                     <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
                       <div style={{ display:"flex", alignItems:"center", gap:"12px" }}>
                         <span style={{ display:"flex", animation:"spin 1s linear infinite", color:T.accent }}><Icon name="spinner" size={19}/></span>
                         <div style={{ flex:1 }}>
-                          <div style={{ fontWeight:700, fontSize:"13px", color:"#D81F3F" }}>Translating {result.from} → {result.to}…</div>
-                          <div style={{ fontSize:"11px", color:"#8C8C88", marginTop:"3px" }}>Translation is streaming live below</div>
+                          <div style={{ fontWeight:700, fontSize:fs(13), color:"var(--accent)" }}>Translating {result.from} → {result.to}…</div>
+                          <div style={{ fontSize:fs(11), color:"var(--faint)", marginTop:"3px" }}>Translation is streaming live below</div>
                         </div>
                       </div>
                       {result.preview && (
-                        <div style={{ background:"rgba(0,0,0,.25)", border:"1px solid rgba(0,0,0,.07)", borderRadius:"8px", padding:"10px 12px", maxHeight:"160px", overflow:"auto" }}>
-                          <div style={{ color:"#2E2E2E", fontSize:"12px", lineHeight:1.7, whiteSpace:"pre-wrap", wordBreak:"break-word", fontFamily:T.mono }}>
-                            {result.preview}<span style={{ display:"inline-block", width:"2px", height:"13px", background:"#D81F3F", marginLeft:"2px", animation:"pulse 1s infinite", verticalAlign:"text-bottom" }}/>
+                        <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:"8px", padding:"10px 12px", maxHeight:"160px", overflow:"auto" }}>
+                          <div style={{ color:T.text, fontSize:fs(12), lineHeight:1.7, whiteSpace:"pre-wrap", wordBreak:"break-word", fontFamily:T.mono }}>
+                            {result.preview}<span style={{ display:"inline-block", width:"2px", height:"13px", background:T.accentSolid, marginLeft:"2px", animation:"pulse 1s infinite", verticalAlign:"text-bottom" }}/>
                           </div>
                         </div>
                       )}
                     </div>
                   )}
                   {!result.translating && <>
-                    <div style={{ color:"#1F8A53", fontSize:"11px", fontWeight:700, marginBottom:"12px", letterSpacing:".07em" }}>✓ DONE</div>
+                    <div style={{ color:"var(--good)", fontSize:fs(11), fontWeight:700, marginBottom:"12px", letterSpacing:".07em" }}>✓ DONE</div>
                     {result.url&&(
                       <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
                         {result.translated && (
-                          <div style={{ fontSize:"11px", color:"#8C8C88", marginBottom:"4px" }}>
+                          <div style={{ fontSize:fs(11), color:"var(--faint)", marginBottom:"4px" }}>
                             {result.from} → {result.to} · {result.charCount?.toLocaleString()} chars extracted
                           </div>
                         )}
                         {/* Image preview for single image exports */}
                         {result.isImage && (
-                          <img src={result.url} alt="preview" style={{ maxWidth:"100%", maxHeight:"260px", objectFit:"contain", borderRadius:"8px", border:"1px solid rgba(31,138,83,.2)", background:"rgba(0,0,0,.035)" }}/>
+                          <img src={result.url} alt="preview" style={{ maxWidth:"100%", maxHeight:"260px", objectFit:"contain", borderRadius:"8px", border:"1px solid rgba(var(--good-rgb),.2)", background:"rgba(var(--ink-rgb),.035)" }}/>
                         )}
                         {/* Editable filename row */}
                         <div style={{ display:"flex", alignItems:"center", gap:"0" }}>
                           <input
                             value={result.filename}
                             onChange={e => setResult(r => ({ ...r, filename: e.target.value }))}
-                            style={{ flex:1, padding:"8px 12px", borderRadius:"8px 0 0 8px", background:"rgba(0,0,0,.05)", border:"1px solid rgba(31,138,83,.25)", borderRight:"none", color:"#1A1A1C", fontSize:"13px", fontFamily:T.mono, outline:"none" }}
+                            style={{ flex:1, padding:"8px 12px", borderRadius:"8px 0 0 8px", background:"rgba(var(--ink-rgb),.05)", border:"1px solid rgba(var(--good-rgb),.25)", borderRight:"none", color:"var(--text)", fontSize:fs(13), fontFamily:T.mono, outline:"none" }}
                           />
-                          <a href={result.url} download={result.filename} style={{ display:"flex", alignItems:"center", gap:"8px", textDecoration:"none", background:"#1F8A53", borderRadius:"0 8px 8px 0", padding:"8px 16px", color:"#FFFFFF", fontWeight:700, fontSize:"13px", fontFamily:"inherit", whiteSpace:"nowrap" }}>
+                          <a href={result.url} download={result.filename} style={{ display:"flex", alignItems:"center", gap:"8px", textDecoration:"none", background:T.goodSolid, borderRadius:"0 8px 8px 0", padding:"8px 16px", color:"#FFFFFF", fontWeight:700, fontSize:fs(13), fontFamily:"inherit", whiteSpace:"nowrap" }}>
                             Download
                           </a>
                         </div>
-                        <div style={{ fontSize:"11px", color:"#2E7D5B" }}>
+                        <div style={{ fontSize:fs(11), color:T.good }}>
                           {result.isHtml ? "HTML file — open in browser · print as PDF for a .pdf copy"
                             : result.isImage ? "Click to save the image"
                             : result.translated ? "Click to save translated PDF"
@@ -5250,8 +5502,8 @@ export default function PDFTools() {
                         </div>
                         {result.translated && (
                           <details style={{ marginTop:"6px" }}>
-                            <summary style={{ color:"#8C8C88", fontSize:"12px", cursor:"pointer", userSelect:"none" }}>Preview translated text…</summary>
-                            <pre style={{ color:"#2E2E2E", fontSize:"12px", lineHeight:1.6, whiteSpace:"pre-wrap", wordBreak:"break-word", margin:"10px 0 0", maxHeight:"240px", overflow:"auto", fontFamily:T.mono, background:"rgba(0,0,0,.2)", padding:"12px", borderRadius:"8px" }}>{result.translated}</pre>
+                            <summary style={{ color:"var(--faint)", fontSize:fs(12), cursor:"pointer", userSelect:"none" }}>Preview translated text…</summary>
+                            <pre style={{ color:T.text, fontSize:fs(12), lineHeight:1.6, whiteSpace:"pre-wrap", wordBreak:"break-word", margin:"10px 0 0", maxHeight:"240px", overflow:"auto", fontFamily:T.mono, background:T.surface, border:`1px solid ${T.border}`, padding:"12px", borderRadius:"8px" }}>{result.translated}</pre>
                           </details>
                         )}
                       </div>
@@ -5259,35 +5511,35 @@ export default function PDFTools() {
                     {result.multiple&&(
                       <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
                         <div style={{ display:"flex", alignItems:"center", gap:"10px", marginBottom:"2px" }}>
-                          <div style={{ fontSize:"11px", color:"#8C8C88" }}>{result.multiple.length} {result.isImage ? "images" : "files"} ready to download</div>
+                          <div style={{ fontSize:fs(11), color:"var(--faint)" }}>{result.multiple.length} {result.isImage ? "images" : "files"} ready to download</div>
                           {result.multiple.length > 1 && (
                             <button disabled={zipping} onClick={async () => {
                               setZipping(true);
                               try { saveBlob(await zipFromUrls(result.multiple), `${(outputName.trim().replace(/\.(pdf|zip)$/i, "") || (result.isImage ? "pages" : "files"))}.zip`); }
                               catch (e) { setError("Could not create the ZIP: " + e.message); }
                               setZipping(false);
-                            }} style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", padding:"7px 14px", borderRadius:"8px", border:"none", background:T.good, color:"#fff", cursor: zipping ? "wait" : "pointer", fontSize:"12px", fontWeight:600, fontFamily:T.ui }}>
+                            }} style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", padding:"7px 14px", borderRadius:"8px", border:"none", background:T.goodSolid, color:"#fff", cursor: zipping ? "wait" : "pointer", fontSize:fs(12), fontWeight:600, fontFamily:T.ui }}>
                               <Icon name="download" size={14}/>{zipping ? "Preparing…" : "Download all (.zip)"}
                             </button>
                           )}
                         </div>
                         {result.multiple.map((item,i)=>(
-                          <a key={i} href={item.url} download={item.filename} style={{ display:"flex", alignItems:"center", gap:"11px", textDecoration:"none", background:T.goodBg, border:"1px solid rgba(31,138,83,.2)", borderRadius:"10px", padding:"12px 16px" }}>
+                          <a key={i} href={item.url} download={item.filename} style={{ display:"flex", alignItems:"center", gap:"11px", textDecoration:"none", background:T.goodBg, border:"1px solid rgba(var(--good-rgb),.2)", borderRadius:"10px", padding:"12px 16px" }}>
                             {result.isImage
                               ? <img src={item.url} alt="" style={{ width:"36px", height:"36px", objectFit:"cover", borderRadius:"5px", border:`1px solid ${T.borderUp}` }}/>
                               : <span style={{ color:T.good, display:"flex" }}><Icon name="download" size={17}/></span>}
-                            <div style={{ color:T.good, fontSize:"13px", fontWeight:500, fontFamily:T.mono }}>{item.filename}</div>
+                            <div style={{ color:T.good, fontSize:fs(13), fontWeight:500, fontFamily:T.mono }}>{item.filename}</div>
                           </a>
                         ))}
                       </div>
                     )}
-                    {result.text&&<pre style={{ color:"#2E2E2E", fontSize:"12px", lineHeight:1.6, whiteSpace:"pre-wrap", wordBreak:"break-word", margin:0, maxHeight:"260px", overflow:"auto", fontFamily:T.mono }}>{result.text}</pre>}
+                    {result.text&&<pre style={{ color:T.text, fontSize:fs(12), lineHeight:1.6, whiteSpace:"pre-wrap", wordBreak:"break-word", margin:0, maxHeight:"260px", overflow:"auto", fontFamily:T.mono }}>{result.text}</pre>}
                   </>}
                 </div>
               )}
             </div>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );
@@ -5295,18 +5547,18 @@ export default function PDFTools() {
 
 const inputStyle = {
   width:"100%", padding:"10px 14px", borderRadius:"8px",
-  background:"rgba(0,0,0,.035)", border:`1px solid ${T.border}`,
-  color:T.text, fontSize:"13px", fontFamily:T.ui, outline:"none",
+  background:"rgba(var(--ink-rgb),.035)", border:`1px solid ${T.border}`,
+  color:T.text, fontSize:fs(13), fontFamily:T.ui, outline:"none",
 };
 
 const navBtn = {
   padding:"6px 11px", borderRadius:"7px", border:`1px solid ${T.border}`,
-  background:"rgba(0,0,0,.03)", color:T.dim, cursor:"pointer", fontSize:"12px", fontFamily:T.ui,
+  background:"rgba(var(--ink-rgb),.03)", color:T.dim, cursor:"pointer", fontSize:fs(12), fontFamily:T.ui,
 };
 
 const miniInput = {
   padding:"7px 11px", borderRadius:"7px", border:`1px solid ${T.border}`,
-  background:"rgba(0,0,0,.035)", color:T.text, fontSize:"12px", fontFamily:T.ui, outline:"none",
+  background:"rgba(var(--ink-rgb),.035)", color:T.text, fontSize:fs(12), fontFamily:T.ui, outline:"none",
 };
 
 /* ══════════════════════════════════════════
@@ -5340,7 +5592,7 @@ function ResizeHandles({ isSelected, onResizeStart }) {
             position: "absolute",
             width: "12px",
             height: "12px",
-            background: "#D81F3F",
+            background:T.accentSolid,
             border: "2px solid #FFFFFF",
             borderRadius: "2px",
             cursor: h.cursor,
@@ -5356,10 +5608,10 @@ function ResizeHandles({ isSelected, onResizeStart }) {
             pointerEvents: "auto",
           }}
           onMouseEnter={e => {
-            e.target.style.background = "#B0182F";
+            e.target.style.background = "var(--accent-hi)";
           }}
           onMouseLeave={e => {
-            e.target.style.background = "#D81F3F";
+            e.target.style.background = "var(--accent)";
           }}
         />
       ))}
