@@ -76,7 +76,15 @@ sudo apt install ./PDF-Tools.deb
 
 **Offline :** PDF Editor · Merge · Split · Rotate · Extract Text · Images ⇄ PDF
 
-**Online :** AI Translate (needs internet + API key)
+**Online :** AI Translate (Claude API key, or the free Google option)
+
+**Word ⇄ PDF :** uses the free [LibreOffice](https://www.libreoffice.org/download/) suite.
+- **Windows / Linux app:** just install LibreOffice — the app converts directly, no other setup.
+- **Browser version:** browsers can't run LibreOffice, so start the included server once: `node server/convert-server.js`, then keep its address (`http://localhost:3000`) in the tool.
+
+**EN** — PDF Editor highlights: Acrobat-style comments, sticky notes (with images), symbols (α β → ✓ …) in notes and text, type a page number to jump to it, zoom with −/+ or Ctrl+wheel.
+
+**TR** — PDF düzenleyici: Acrobat benzeri yorumlar, görsel eklenebilen yapışkan notlar, not ve metinlerde semboller (α β → ✓ …), sayfa numarası yazıp doğrudan gitme, −/+ veya Ctrl+tekerlek ile yakınlaştırma.
 
 ## Build it with
 
@@ -92,4 +100,4 @@ npm run dist:win       # -> release/PDF-Tools.exe
 npm run dist:linux     # -> release/PDF-Tools.AppImage  +  PDF-Tools.deb
 ```
 
-Each platform's package must be built on that platform. Built with React + Vite + Electron. Core PDF libraries (`pdf-lib`, `pdf.js`) are bundled locally under `public/vendor/`, so the app works fully offline.
+Each platform's package must be built on that platform. Built with React + Vite + Electron. Core PDF libraries (`pdf-lib`, `pdf.js`, `fontkit`) and the DejaVu Sans font (used for Turkish characters and symbols in saved text; see `public/vendor/fonts/LICENSE-DejaVu.txt`) are bundled locally under `public/vendor/`, so the app works fully offline.
