@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
 
 const SIDEBAR_TOOLS = [
   { id: "editor",    label: "PDF Editor",   icon: "editor",    section: "Tools", desc: "Add text, shapes & redact visually" },
@@ -241,6 +242,58 @@ function FileChip({ file, index, total, onRemove, onDragStart, onDragOver, onDro
 /* ══════════════════════════════════════════
    TEXT INPUT MODAL — rendered outside canvas
 ══════════════════════════════════════════ */
+// Symbols & markers for notes and text (all covered by the bundled DejaVu Sans,
+// so they also export into the PDF).
+const NOTE_SYMBOL_GROUPS = [
+  { id: "greek",  label: "αβγ", title: "Greek letters",  chars: "α β γ δ ε ζ η θ ι κ λ μ ν ξ π ρ σ τ υ φ χ ψ ω Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω" },
+  { id: "math",   label: "∑√±", title: "Math",           chars: "± × ÷ · ≈ ≠ ≡ ≤ ≥ ≪ ≫ ∝ ∞ ∑ ∏ ∫ ∮ √ ∂ ∇ ∈ ∉ ⊂ ⊆ ∪ ∩ ∀ ∃ ∅ ° ′ ″ ℏ Å ‰" },
+  { id: "arrows", label: "→⇒",  title: "Arrows",         chars: "→ ← ↑ ↓ ↔ ↕ ⇒ ⇐ ⇔ ⇌ ↗ ↘ ⟶ ↦ ↺ ↻" },
+  { id: "marks",  label: "✓★",  title: "Marker symbols", chars: "✓ ✔ ✗ ✘ ★ ☆ ● ○ ■ □ ▲ △ ▶ ◆ ◇ ⚠ ☐ ☑ ☒ • ※ ✎ ♦ ♥ ☞ ⚑" },
+  { id: "script", label: "x²",  title: "Super/subscript", chars: "⁰ ¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁺ ⁻ ⁿ ₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉ ₊ ₋ ₙ ₓ" },
+].map(g => ({ ...g, chars: g.chars.split(" ") }));
+
+// Insert `ch` at the caret of a textarea/input and keep typing from there.
+function insertAtCaret(el, value, ch, setValue) {
+  const v = value || "";
+  const a = el && typeof el.selectionStart === "number" ? el.selectionStart : v.length;
+  const b = el && typeof el.selectionEnd === "number" ? el.selectionEnd : v.length;
+  // Commit synchronously, then place the caret right after the symbol, so even
+  // very fast typing continues at the right spot.
+  flushSync(() => setValue(v.slice(0, a) + ch + v.slice(b)));
+  if (el) { el.focus(); try { el.setSelectionRange(a + ch.length, a + ch.length); } catch (_) {} }
+}
+
+// Compact symbol/marker palette. Buttons never take focus, so the caret stays
+// in the text box being edited.
+function SymbolBar({ onPick }) {
+  const [group, setGroup] = useState(null);
+  const g = NOTE_SYMBOL_GROUPS.find(x => x.id === group);
+  const keep = (e) => e.preventDefault();
+  return (
+    <div>
+      <div style={{ display:"flex", alignItems:"center", gap:"4px", flexWrap:"wrap" }}>
+        <span style={{ fontSize:"11px", color:T.faint, marginRight:"2px" }}>Insert</span>
+        {NOTE_SYMBOL_GROUPS.map(x => (
+          <button key={x.id} type="button" title={x.title} onMouseDown={keep} onClick={() => setGroup(group === x.id ? null : x.id)}
+            style={{ padding:"3px 8px", borderRadius:"6px", border:`1px solid ${group === x.id ? T.accent : T.border}`, background: group === x.id ? T.accentBg : "#fff",
+              color: group === x.id ? T.accent : T.dim, cursor:"pointer", fontSize:"12.5px", fontFamily:"'DejaVu Sans', 'Segoe UI Symbol', 'Times New Roman', serif", lineHeight:1.3 }}>{x.label}</button>
+        ))}
+      </div>
+      {g && (
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(10, 1fr)", gap:"3px", marginTop:"6px", padding:"6px", border:`1px solid ${T.border}`, borderRadius:"8px", background:"rgba(0,0,0,.02)" }}>
+          {g.chars.map(ch => (
+            <button key={ch} type="button" title={`Insert ${ch}`} onMouseDown={keep} onClick={() => onPick(ch)}
+              style={{ height:"24px", display:"flex", alignItems:"center", justifyContent:"center", border:`1px solid ${T.border}`, borderRadius:"5px", background:"#fff",
+                color:T.text, cursor:"pointer", fontSize:"14px", padding:0, fontFamily:"'DejaVu Sans', 'Segoe UI Symbol', 'Cambria Math', 'Times New Roman', serif" }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = T.accent; e.currentTarget.style.background = T.accentBg; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = T.border; e.currentTarget.style.background = "#fff"; }}>{ch}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
   const inputRef = useRef();
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 30); }, []);
@@ -249,7 +302,7 @@ function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
     <div style={{
       position:"fixed", inset:0, zIndex:1000,
       display:"flex", alignItems:"center", justifyContent:"center",
-      background:"rgba(0,0,0,.55)", backdropFilter:"blur(2px)",
+      background:"rgba(0,0,0,.55)", backdropFilter:"blur(2px)", WebkitBackdropFilter:"blur(2px)",
     }} onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
       <div style={{
         background:"#FFFFFF", border:"1px solid rgba(216,31,63,.4)",
@@ -283,9 +336,12 @@ function TextInputModal({ ann, textInput, setTextInput, onConfirm, onCancel }) {
             width:"100%", padding:"10px 12px", borderRadius:"8px",
             background:"rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.16)",
             color:"#1A1A1C", fontSize:"14px", fontFamily:"inherit", outline:"none",
-            resize:"vertical", lineHeight:1.5, marginBottom:"14px",
+            resize:"vertical", lineHeight:1.5, marginBottom:"8px",
           }}
         />
+        <div style={{ marginBottom:"14px" }}>
+          <SymbolBar onPick={ch => insertAtCaret(inputRef.current, textInput, ch, setTextInput)}/>
+        </div>
 
         <div style={{ display:"flex", gap:"8px", justifyContent:"flex-end" }}>
           <button onClick={onCancel} style={{
@@ -522,7 +578,7 @@ function SignatureModal({ onConfirm, onCancel }) {
     <div style={{
       position:"fixed", inset:0, zIndex:1000,
       display:"flex", alignItems:"center", justifyContent:"center",
-      background:"rgba(0,0,0,.6)", backdropFilter:"blur(2px)",
+      background:"rgba(0,0,0,.6)", backdropFilter:"blur(2px)", WebkitBackdropFilter:"blur(2px)",
     }} onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
       <div style={{
         background:"#FFFFFF", border:"1px solid rgba(0,0,0,.12)",
@@ -691,6 +747,75 @@ function jpegOrientation(bytes) {
     }
   } catch (_) {}
   return 1;
+}
+
+// ── Minimal ZIP writer (stored, no compression — images/PDFs are already
+// compressed). Builds one .zip from blob URLs for "Download all".
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function zipFromUrls(items) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let offset = 0;
+  for (const it of items) {
+    const data = new Uint8Array(await (await fetch(it.url)).arrayBuffer());
+    const name = enc.encode(it.filename), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+    parts.push(lh, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(ch, name);
+    offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((n, p) => n + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, items.length, true); end.setUint16(10, items.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: "application/zip" });
+}
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+// Decode any browser-supported image file to an <img> (clear error for HEIC etc.).
+function loadImageFile(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error(`"${file.name}" can't be read — unsupported image format${/\.hei[cf]$/i.test(file.name) ? " (HEIC: save it as JPG first)" : ""}.`)); };
+    img.src = url;
+  });
+}
+
+// Load a classic script once (works under file:// in the desktop app too).
+const _scriptLoads = {};
+function loadScriptOnce(src) {
+  if (!_scriptLoads[src]) _scriptLoads[src] = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = () => res(); s.onerror = () => { delete _scriptLoads[src]; rej(new Error("Could not load " + src)); };
+    document.head.appendChild(s);
+  });
+  return _scriptLoads[src];
+}
+// Embed the bundled DejaVu Sans (Latin Extended incl. Turkish, Greek, maths,
+// arrows, ✓ ★ …) into a pdf-lib document — subset, so only used glyphs ship.
+async function unicodeFont(doc, bold) {
+  const cache = doc.__ptUnicodeFonts || (doc.__ptUnicodeFonts = {});
+  const name = bold ? "DejaVuSans-Bold" : "DejaVuSans";
+  if (!cache[name]) cache[name] = (async () => {
+    await loadScriptOnce("./vendor/fontkit.umd.min.js");
+    await loadScriptOnce(`./vendor/fonts/${name}.js`);
+    doc.registerFontkit(window.fontkit);
+    return doc.embedFont(dataUrlToBytes("data:;base64," + window.__PT_FONTS[name]), { subset: true });
+  })();
+  return cache[name];
 }
 
 /* ══════════════════════════════════════════
@@ -964,6 +1089,8 @@ function PDFEditor({ pdfLib }) {
   const [zoomMode, setZoomMode]       = useState("custom");   // "custom" | "fitWidth" | "fitPage"
   const [showZoomMenu, setShowZoomMenu] = useState(false);
   const [zoomText, setZoomText]       = useState(null);       // zoom % being typed, or null
+  const [pageText, setPageText]       = useState(null);       // page number being typed, or null
+  const [dprVersion, setDprVersion]   = useState(0);          // bumped when devicePixelRatio changes → re-render the page
   const [editMode, setEditMode]       = useState("addText");
   const [annotations, setAnnotations] = useState([]);
   const [history, setHistory]         = useState([[]]); // stack of annotation snapshots
@@ -1028,6 +1155,7 @@ function PDFEditor({ pdfLib }) {
   const noteImageInputRef = useRef(null);
   const noteDragRef       = useRef(null);
   const popupRef          = useRef(null);
+  const noteFocusRef      = useRef({ el: null, id: null });   // text box in the note popup that gets inserted symbols
   // The note popup can grow (an image loads, replies…): keep it fully on screen.
   const clampPopup = () => {
     const el = popupRef.current;
@@ -1109,6 +1237,7 @@ function PDFEditor({ pdfLib }) {
   };
   const openCommentPopup = (ann) => {
     if (ann.type === "reply") ann = annotations.find(a => a.id === ann.parentId) || ann;
+    noteFocusRef.current = { el: null, id: null };   // symbols go into this note's text box
     if (ann.page !== currentPage) setCurrentPage(ann.page);
     setSelected(ann.id);
     placeCommentPopup(ann);
@@ -1270,12 +1399,23 @@ function PDFEditor({ pdfLib }) {
       if (pdfJsDocRef.current && mod && e.key === "1") { e.preventDefault(); setZoomMode("custom"); zoomTo(1); }
       if (pdfJsDocRef.current && mod && e.key === "2") { e.preventDefault(); applyFit("fitWidth"); }
       if (e.key === "Escape" && lightbox) { setLightbox(null); return; }
+      // Pages: Ctrl+Home / Ctrl+End jump to first/last; PgUp/PgDn change page
+      // once the current page is scrolled to its top/bottom (like Acrobat).
+      if (pdfJsDocRef.current && mod && e.key === "Home") { e.preventDefault(); goToPage(0); return; }
+      if (pdfJsDocRef.current && mod && e.key === "End")  { e.preventDefault(); goToPage(pageCount - 1); return; }
+      if (pdfJsDocRef.current && (e.key === "PageDown" || e.key === "PageUp")) {
+        const box = pageBoxRef.current?.getBoundingClientRect();
+        const sp = getScrollParent(pageBoxRef.current);
+        const vh = sp ? sp.getBoundingClientRect().bottom : window.innerHeight;
+        if (box && e.key === "PageDown" && box.bottom <= vh + 2 && currentPage < pageCount - 1) { e.preventDefault(); goToPage(currentPage + 1); return; }
+        if (box && e.key === "PageUp" && box.top >= (sp ? sp.getBoundingClientRect().top : 0) - 2 && currentPage > 0) { e.preventDefault(); goToPage(currentPage - 1); return; }
+      }
       if (e.key === "Escape" && activeComment != null) { closeCommentPopup(); return; }
       if ((e.key === "Delete" || e.key === "Backspace") && activeComment == null) { deleteSelected(); }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [historyIdx, history, selected, annotations, activeComment, scale, pageBase, lightbox]);
+  }, [historyIdx, history, selected, annotations, activeComment, scale, pageBase, lightbox, currentPage, pageCount]);
 
   // Handle resize mouse movements
   useEffect(() => {
@@ -1385,6 +1525,7 @@ function PDFEditor({ pdfLib }) {
       const arrForPdfJs  = new Uint8Array(ab.slice(0));
       const arrForPdfLib = new Uint8Array(ab.slice(0));
       if (!pdfJsRef.current) throw new Error("pdf.js not loaded yet — please wait and try again.");
+      if (pdfJsDocRef.current) { try { pdfJsDocRef.current.destroy(); } catch (_) {} pdfJsDocRef.current = null; }
       pdfJsDocRef.current = await pdfJsRef.current.getDocument({ data: arrForPdfJs }).promise;
       setPageCount(pdfJsDocRef.current.numPages);
 
@@ -1451,7 +1592,7 @@ function PDFEditor({ pdfLib }) {
     if (renderTaskRef.current === task) renderTaskRef.current = null;
   }, [scale]);
 
-  useEffect(() => { renderPage(currentPage); }, [currentPage, scale, renderPage, docVersion, storageVersion]);
+  useEffect(() => { renderPage(currentPage); }, [currentPage, scale, renderPage, docVersion, storageVersion, dprVersion]);
 
   // ── Crisp rendering: keep the page on whole DEVICE pixels ──
   // With Windows display scaling (125 %, 150 %…) the page often lands between
@@ -1617,6 +1758,47 @@ function PDFEditor({ pdfLib }) {
     const aspect = x.image.h / x.image.w;
     return { ...x, image: { ...x.image, w: width, h: width * aspect } };
   }));
+
+  // ── Unsaved changes: warn before closing / reloading (browser + desktop app) ──
+  const annotationsRef = useRef(annotations);
+  annotationsRef.current = annotations;
+  const savedAnnsRef = useRef(null);            // annotations as last loaded / saved
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
+      if (!file || savedAnnsRef.current === null || annotationsRef.current === savedAnnsRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";                       // standard "Leave site?" prompt / desktop dialog
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [file]);
+
+  // After a PDF loads, its annotations are the "clean" state.
+  useEffect(() => { if (docVersion) savedAnnsRef.current = annotations; }, [docVersion]);
+
+  // ── Sharp at any display scaling: re-render when devicePixelRatio changes
+  // (window moved to another monitor, OS scaling or browser zoom changed) ──
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    const onChange = () => setDprVersion(v => v + 1);
+    if (mq.addEventListener) mq.addEventListener("change", onChange); else mq.addListener(onChange);
+    return () => { if (mq.removeEventListener) mq.removeEventListener("change", onChange); else mq.removeListener(onChange); };
+  }, [dprVersion]);
+
+  // ── Page navigation: go to a page and show its top ──
+  const goToPage = (i) => {
+    if (!pageCount) return;
+    const n = Math.min(pageCount - 1, Math.max(0, i));
+    if (n === currentPage) return;
+    setCurrentPage(n);
+    setSelected(null);
+    // Show the top of the new page if we were scrolled down into the old one.
+    requestAnimationFrame(() => {
+      const box = pageBoxRef.current;
+      if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "start" });
+    });
+  };
 
   // Mouse position in PAGE units (independent of zoom).
   const getCanvasPos = (e) => {
@@ -2019,7 +2201,10 @@ function PDFEditor({ pdfLib }) {
         const B = () => boxToPdf(ann.page, ann.x, ann.y, ann.w, ann.h);
 
         if (ann.type === "text" && ann.text) {
-          const f = pickFont(ann);
+          // Standard PDF fonts only cover Western European characters; Turkish
+          // ş ğ ı İ, Greek, math symbols, arrows, ✓ … use the bundled Unicode font.
+          let f = pickFont(ann);
+          try { f.encodeText(ann.text.replace(/\r?\n/g, "")); } catch (_) { f = await unicodeFont(doc, !!ann.bold); }
           const textSize = ann.fontSize * 1.1;
           const [textX, textY] = P(ann.x, ann.y);
           page.drawText(ann.text, {
@@ -2172,7 +2357,8 @@ function PDFEditor({ pdfLib }) {
       const bytes = await doc.save();
       const url   = URL.createObjectURL(new Blob([bytes], { type:"application/pdf" }));
       const fname = `${outputName.trim().replace(/\.pdf$/i,"")||"edited"}.pdf`;
-      setSaveResult({ url, filename: fname });
+      setSaveResult(prev => { if (prev && prev.url) setTimeout(() => URL.revokeObjectURL(prev.url), 60000); return { url, filename: fname }; });
+      savedAnnsRef.current = annotations;   // saved → nothing to lose on close
     } catch(e) { setError(friendlyPdfError(e, "Save error: ")); }
     setSaving(false);
   };
@@ -2527,9 +2713,25 @@ function PDFEditor({ pdfLib }) {
 
           {/* Nav bar */}
           <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap" }}>
-            <button onClick={() => setCurrentPage(p => Math.max(0,p-1))} disabled={currentPage===0} style={{ ...navBtn, display:"flex", alignItems:"center", padding:"6px 9px" }}><Icon name="chevL" size={15}/></button>
-            <span style={{ color:T.dim, fontSize:"12.5px", minWidth:"86px", textAlign:"center", fontFamily:T.mono }}>{currentPage+1} / {pageCount}</span>
-            <button onClick={() => setCurrentPage(p => Math.min(pageCount-1,p+1))} disabled={currentPage===pageCount-1} style={{ ...navBtn, display:"flex", alignItems:"center", padding:"6px 9px" }}><Icon name="chevR" size={15}/></button>
+            <button onClick={() => goToPage(currentPage - 1)} disabled={currentPage===0} title="Previous page (PgUp at the top)" style={{ ...navBtn, display:"flex", alignItems:"center", padding:"6px 9px" }}><Icon name="chevL" size={15}/></button>
+            {/* Go to page: type a number and press Enter (Acrobat-style) */}
+            <div style={{ display:"flex", alignItems:"center", gap:"6px", minWidth:"86px", justifyContent:"center", fontFamily:T.mono, fontSize:"12.5px", color:T.dim }}>
+              <input value={pageText ?? String(currentPage + 1)} inputMode="numeric" aria-label="Page number"
+                title="Go to page — type a number and press Enter"
+                onFocus={e => e.target.select()} onMouseUp={e => e.preventDefault()}
+                onChange={e => setPageText(e.target.value.replace(/[^0-9]/g, ""))}
+                onBlur={() => setPageText(null)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") { const n = parseInt(pageText, 10); if (n >= 1) goToPage(Math.min(pageCount, n) - 1); e.currentTarget.blur(); }
+                  if (e.key === "Escape") e.currentTarget.blur();
+                  if (e.key === "ArrowUp")   { e.preventDefault(); goToPage(currentPage - 1); }
+                  if (e.key === "ArrowDown") { e.preventDefault(); goToPage(currentPage + 1); }
+                }}
+                style={{ width:`${Math.max(2, String(pageCount).length) + 1.6}ch`, height:"28px", textAlign:"center", border:`1px solid ${T.border}`, borderRadius:"7px",
+                  background:"#fff", color:T.text, fontFamily:T.mono, fontSize:"12.5px", outline:"none", padding:"0 4px" }}/>
+              <span>/ {pageCount}</span>
+            </div>
+            <button onClick={() => goToPage(currentPage + 1)} disabled={currentPage===pageCount-1} title="Next page (PgDn at the bottom)" style={{ ...navBtn, display:"flex", alignItems:"center", padding:"6px 9px" }}><Icon name="chevR" size={15}/></button>
             {/* Zoom — Acrobat-style: −  [ 125 % ▾ ]  + */}
             <div style={{ position:"relative", display:"flex", alignItems:"center", marginLeft:"10px", border:`1px solid ${T.border}`, borderRadius:"8px", background:"#fff", height:"32px" }}>
               {(() => {
@@ -3272,9 +3474,19 @@ function PDFEditor({ pdfLib }) {
                       </div>
                     ) : (
                       <textarea ref={commentInputRef} value={a.comment || ""} onChange={e => setText(a.id, e.target.value)} onKeyDown={keys}
+                        onFocus={e => { noteFocusRef.current = { el: e.target, id: a.id }; }}
                         placeholder={isSticky ? "Write a comment… (you can paste an image too)" : "Write a note…"}
                         rows={Math.min(8, Math.max(3, ((a.comment||"").match(/\n/g)||[]).length + 2))}
                         style={isSticky ? { ...ta, background: shadeHex(a.color, 0.85), borderColor: shadeHex(a.color, -0.1) } : ta}/>
+                    )}
+                    {!readOnly && (
+                      <SymbolBar onPick={ch => {
+                        const f = noteFocusRef.current;
+                        const id = f.el && f.el.isConnected && annotations.some(x => x.id === f.id) ? f.id : a.id;
+                        const el = id === f.id && f.el && f.el.isConnected ? f.el : commentInputRef.current;
+                        const cur = annotations.find(x => x.id === id);
+                        insertAtCaret(el, cur ? cur.comment : "", ch, v => setText(id, v));
+                      }}/>
                     )}
                     {isSticky && (
                       <>
@@ -3323,7 +3535,8 @@ function PDFEditor({ pdfLib }) {
                         {reps.map(r => (
                           <div key={r.id}>
                             <div style={{ fontSize:"11.5px", color:T.dim, marginBottom:"3px" }}><b style={{ color:T.text }}>{r.author || "Reply"}</b>{r.date ? " · " + formatNoteDate(r.date) : ""}</div>
-                            <textarea value={r.comment || ""} onChange={e => setText(r.id, e.target.value)} onKeyDown={keys} rows={2} style={{ ...ta, fontSize:"12.5px" }}/>
+                            <textarea value={r.comment || ""} onChange={e => setText(r.id, e.target.value)} onKeyDown={keys} rows={2} style={{ ...ta, fontSize:"12.5px" }}
+                              onFocus={e => { noteFocusRef.current = { el: e.target, id: r.id }; }}/>
                           </div>
                         ))}
                       </div>
@@ -3378,7 +3591,7 @@ function PDFEditor({ pdfLib }) {
 export default function PDFTools() {
   const [activeTool, setActiveTool]     = useState("editor");
   const [files, setFiles]               = useState([]);
-  const [options, setOptions]           = useState({ pages:"", rotation:"90", splitMode:"pages", translateFrom:"en", translateTo:"tr", translateEngine:"claude", imgFit:"fit", imgOrient:"portrait", imgFormat:"png", imgQuality:"2", convertServer:"http://localhost:3000" });
+  const [options, setOptions]           = useState({ pages:"", rotation:"90", splitMode:"pages", translateFrom:"en", translateTo:"tr", translateEngine:"claude", imgFit:"fit", imgOrient:"auto", imgFormat:"png", imgQuality:"2", convertServer:"http://localhost:3000" });
   const [outputName, setOutputName]     = useState("output");
   const [loading, setLoading]           = useState(false);
   const [dropZoneDrag, setDropZoneDrag] = useState(false);
@@ -3393,19 +3606,30 @@ export default function PDFTools() {
   const activeRunRef                    = useRef(0);    // identifies the latest tool run
   const runningRef                      = useRef(false);
   const pdfJsRef                        = useRef(null); // pdf.js instance — ref-scoped, never stale across remounts
+  const nativeApi = typeof window !== "undefined" ? window.pdfToolsNative : null;   // present only in the desktop app
+  // A file dropped outside a drop zone must not make the browser/app open it
+  // in place of PDF Tools (that would lose any unsaved work).
+  useEffect(() => {
+    const stop = (e) => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) e.preventDefault(); };
+    window.addEventListener("dragover", stop);
+    window.addEventListener("drop", stop);
+    return () => { window.removeEventListener("dragover", stop); window.removeEventListener("drop", stop); };
+  }, []);
+  const [convStatus, setConvStatus]     = useState(null);   // {ok, text} | {checking}
+  const [progress, setProgress]         = useState("");     // "3 / 40" while a tool runs
+  const [zipping, setZipping]           = useState(false);
   const [apiKey, setApiKey]             = useState(() => { try { return localStorage.getItem("anthropic_api_key") || ""; } catch (_) { return ""; } });
   const [showKey, setShowKey]           = useState(false);
   // Saved Anthropic keys — a small address-book so long keys are picked, not retyped.
   const [savedKeys, setSavedKeys]       = useState(() => { try { return JSON.parse(localStorage.getItem("anthropic_api_keys") || "[]"); } catch (_) { return []; } });
   const persistKeys = (list) => { setSavedKeys(list); try { localStorage.setItem("anthropic_api_keys", JSON.stringify(list)); } catch (_) {} };
-  const saveCurrentKey = () => {
+  // Name + save the current key (inline field — window.prompt isn't available in the desktop app).
+  const [keyLabel, setKeyLabel] = useState(null);   // label being typed, or null
+  const saveCurrentKey = (label) => {
     const key = apiKey.trim();
-    if (!key) return;
-    if (savedKeys.some(k => k.key === key)) return;   // already saved
-    const label = (typeof window !== "undefined" && window.prompt)
-      ? (window.prompt("Name this key (e.g. Work, Personal):", `Key …${key.slice(-4)}`) || `Key …${key.slice(-4)}`)
-      : `Key …${key.slice(-4)}`;
-    persistKeys([...savedKeys, { label: label.trim() || `Key …${key.slice(-4)}`, key }]);
+    if (!key || savedKeys.some(k => k.key === key)) { setKeyLabel(null); return; }
+    persistKeys([...savedKeys, { label: (label || "").trim() || `Key …${key.slice(-4)}`, key }]);
+    setKeyLabel(null);
   };
   const removeSavedKey = (key) => persistKeys(savedKeys.filter(k => k.key !== key));
 
@@ -3572,9 +3796,7 @@ export default function PDFTools() {
     const pdfDoc=await PDFDocument.create();
 
     const fitMode  = options.imgFit  || "fit";      // "fit" = page sized to image, "a4" = fit onto A4
-    const pageOrient = options.imgOrient || "portrait";
-    // A4 in points
-    const A4 = pageOrient==="landscape" ? { w:841.89, h:595.28 } : { w:595.28, h:841.89 };
+    const pageOrient = options.imgOrient || "auto";
 
     for (const f of files) {
       const buf = await readBytes(f);
@@ -3585,46 +3807,62 @@ export default function PDFTools() {
       const isPng  = f.type === "image/png"  || /\.png$/i.test(f.name);
       const isJpg  = f.type === "image/jpeg" || /\.jpe?g$/i.test(f.name);
 
+      setProgress(`${files.indexOf(f) + 1} / ${files.length}`);
+      let rotatedJpg = null;
       if (isJpg && jpegOrientation(bytes) > 1 && typeof createImageBitmap === "function") {
         // Rotated photo: let the browser apply the EXIF orientation, then re-encode.
-        const bmp = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }), { imageOrientation: "from-image" });
+        try {
+          const bmp = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }), { imageOrientation: "from-image" });
+          const cvs = document.createElement("canvas");
+          cvs.width = bmp.width; cvs.height = bmp.height;
+          cvs.getContext("2d").drawImage(bmp, 0, 0);
+          const blob = await new Promise(res => cvs.toBlob(res, "image/jpeg", 0.95));
+          rotatedJpg = new Uint8Array(await blob.arrayBuffer());
+          cvs.width = cvs.height = 0;
+        } catch (_) { rotatedJpg = null; }   // older browsers: keep the original bytes
+      }
+      try {
+        if (rotatedJpg) embedded = await pdfDoc.embedJpg(rotatedJpg);
+        else if (isJpg) embedded = await pdfDoc.embedJpg(bytes);
+        else if (isPng) embedded = await pdfDoc.embedPng(bytes);
+      } catch (_) { embedded = null; }   // mislabelled / unusual file → decode it below
+      if (!embedded) {
+        // GIF / WEBP / BMP / others: decode in the browser, then store as JPEG
+        // (small) — or PNG when the image has transparency.
+        const imgEl = await loadImageFile(f);
         const cvs = document.createElement("canvas");
-        cvs.width = bmp.width; cvs.height = bmp.height;
-        cvs.getContext("2d").drawImage(bmp, 0, 0);
-        const blob = await new Promise(res => cvs.toBlob(res, "image/jpeg", 0.95));
-        embedded = await pdfDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-      } else if (isJpg) {
-        embedded = await pdfDoc.embedJpg(bytes);
-      } else if (isPng) {
-        embedded = await pdfDoc.embedPng(bytes);
-      } else {
-        // GIF / WEBP / others → convert to PNG on an offscreen canvas
-        const dataUrl = await new Promise((res,rej)=>{
-          const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f);
-        });
-        const imgEl = await new Promise((res,rej)=>{
-          const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=dataUrl;
-        });
-        const cvs=document.createElement("canvas");
-        cvs.width=imgEl.naturalWidth||800; cvs.height=imgEl.naturalHeight||600;
-        cvs.getContext("2d").drawImage(imgEl,0,0);
-        const pngUrl=cvs.toDataURL("image/png");
-        const raw=atob(pngUrl.split(",")[1]);
-        const arr=new Uint8Array(raw.length);
-        for (let i=0;i<raw.length;i++) arr[i]=raw.charCodeAt(i);
-        embedded = await pdfDoc.embedPng(arr);
+        cvs.width = imgEl.naturalWidth || 800; cvs.height = imgEl.naturalHeight || 600;
+        const cx = cvs.getContext("2d", { willReadFrequently: true });
+        cx.drawImage(imgEl, 0, 0);
+        let opaque = true;
+        try {
+          const px = cx.getImageData(0, 0, cvs.width, cvs.height).data;
+          const step = Math.max(4, Math.floor(px.length / 4 / 250000) * 4);   // sample ≤ ~250k pixels
+          for (let i = 3; i < px.length; i += step) if (px[i] < 255) { opaque = false; break; }
+        } catch (_) {}
+        if (opaque) {
+          const blob = await new Promise(res => cvs.toBlob(res, "image/jpeg", 0.92));
+          embedded = await pdfDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+        } else {
+          const blob = await new Promise(res => cvs.toBlob(res, "image/png"));
+          embedded = await pdfDoc.embedPng(new Uint8Array(await blob.arrayBuffer()));
+        }
+        cvs.width = cvs.height = 0;   // free the canvas memory right away
       }
 
       const iw = embedded.width, ih = embedded.height;
 
       if (fitMode==="a4") {
-        // Place the image centered & scaled to fit inside the A4 page (keeps aspect ratio)
-        const page = pdfDoc.addPage([A4.w, A4.h]);
+        // Place the image centered & scaled to fit inside the A4 page (keeps aspect ratio).
+        // "Auto" turns the page to match each image (landscape photo → landscape page).
+        const land = pageOrient === "auto" ? iw > ih : pageOrient === "landscape";
+        const PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89;
+        const page = pdfDoc.addPage([PW, PH]);
         const margin = 28;
-        const maxW = A4.w - margin*2, maxH = A4.h - margin*2;
+        const maxW = PW - margin*2, maxH = PH - margin*2;
         const scale = Math.min(maxW/iw, maxH/ih);
         const dw = iw*scale, dh = ih*scale;
-        page.drawImage(embedded, { x:(A4.w-dw)/2, y:(A4.h-dh)/2, width:dw, height:dh });
+        page.drawImage(embedded, { x:(PW-dw)/2, y:(PH-dh)/2, width:dw, height:dh });
       } else {
         // "fit" — page exactly matches the image dimensions
         const page = pdfDoc.addPage([iw, ih]);
@@ -3667,19 +3905,28 @@ export default function PDFTools() {
     const pages = pageList.length ? pageList : Array.from({length:total},(_,i)=>i+1);
 
     const urls=[];
-    for (const pageNum of pages) {
-      const page = await doc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: dpiScale });
-      const cvs = document.createElement("canvas");
-      cvs.width = Math.round(viewport.width); cvs.height = Math.round(viewport.height);
-      const ctx = cvs.getContext("2d");
-      // White background for JPEG (no transparency support)
-      if (fmt==="jpeg") { ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,cvs.width,cvs.height); }
-      await page.render({ canvasContext: ctx, viewport }).promise;
+    try {
+      for (const pageNum of pages) {
+        setProgress(`${urls.length + 1} / ${pages.length}`);
+        const page = await doc.getPage(pageNum);
+        // Stay inside the canvas limits of every browser (Safari ≈ 16.7 MP, 8k px per
+        // side is safe everywhere) — an over-sized canvas silently renders blank.
+        const base = page.getViewport({ scale: 1 });
+        const sc = Math.min(dpiScale, 8192 / Math.max(base.width, base.height), Math.sqrt(16.7e6 / (base.width * base.height)));
+        const viewport = page.getViewport({ scale: sc });
+        const cvs = document.createElement("canvas");
+        cvs.width = Math.round(viewport.width); cvs.height = Math.round(viewport.height);
+        const ctx = cvs.getContext("2d");
+        ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,cvs.width,cvs.height);   // white paper, never transparent
+        await page.render({ canvasContext: ctx, viewport }).promise;
 
-      const blob = await new Promise(res => cvs.toBlob(res, mime, fmt==="jpeg"?0.92:undefined));
-      urls.push({ url: URL.createObjectURL(blob), filename: `${baseName}_${pageNum}.${ext}` });
-    }
+        const blob = await new Promise(res => cvs.toBlob(res, mime, fmt==="jpeg"?0.92:undefined));
+        cvs.width = cvs.height = 0;   // free the bitmap before the next page
+        page.cleanup();
+        if (!blob) throw new Error(`Page ${pageNum} is too large to export as an image.`);
+        urls.push({ url: URL.createObjectURL(blob), filename: `${baseName}_${pageNum}.${ext}` });
+      }
+    } finally { doc.destroy(); }
 
     if (urls.length===1) {
       setResult({ url:urls[0].url, filename:urls[0].filename, isImage:true });
@@ -3692,6 +3939,15 @@ export default function PDFTools() {
   // LibreOffice can't run in the browser, so the file is POSTed to a small
   // backend that shells out to `soffice --headless --convert-to`.
   const runLibreConvert = async (target, ext) => {
+    const base = (outputName.trim() || files[0].name.replace(/\.[^.]+$/, "")) || "converted";
+    // Desktop app: LibreOffice runs directly — no conversion server needed.
+    if (nativeApi) {
+      const res = await nativeApi.convert(new Uint8Array(await files[0].arrayBuffer()), files[0].name, target);
+      if (!res || !res.ok) throw new Error((res && res.error) || "Conversion failed.");
+      const mime = ext === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      setResult({ url: URL.createObjectURL(new Blob([res.data], { type: mime })), filename: `${base}.${ext}` });
+      return;
+    }
     const server = (options.convertServer || "http://localhost:3000").replace(/\/+$/, "");
     const fd = new FormData();
     fd.append("file", files[0]);
@@ -3708,9 +3964,31 @@ export default function PDFTools() {
       throw new Error(msg);
     }
     const blob = await res.blob();
-    const base = (outputName.trim() || files[0].name.replace(/\.[^.]+$/, "")) || "converted";
     setResult({ url: URL.createObjectURL(blob), filename: `${base}.${ext}` });
   };
+
+  // Conversion backend status: the desktop app's LibreOffice, or the server URL (browser).
+  const checkConverter = async (recheck) => {
+    setConvStatus({ checking: true });
+    try {
+      if (nativeApi) {
+        const i = await nativeApi.libreOffice(recheck);
+        setConvStatus(i.found ? { ok: true, text: i.version || "LibreOffice" } : { ok: false, text: "LibreOffice was not found on this computer." });
+      } else {
+        const server = (options.convertServer || "http://localhost:3000").replace(/\/+$/, "");
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+        const r = await fetch(`${server}/health`, { signal: ctl.signal }); clearTimeout(t);
+        const j = await r.json();
+        setConvStatus(j.libreoffice === false ? { ok: false, text: "Server is running, but it can't find LibreOffice." } : { ok: true, text: `Connected${j.version ? " · " + j.version : ""}` });
+      }
+    } catch (_) {
+      setConvStatus({ ok: false, text: "Can't reach the conversion server at this address." });
+    }
+  };
+  useEffect(() => {
+    if (activeTool === "word2pdf" || activeTool === "pdf2word") checkConverter(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTool]);
 
   const runWord2Pdf = () => runLibreConvert("pdf", "pdf");
   const runPdf2Word = () => runLibreConvert("docx", "docx");
@@ -3884,7 +4162,9 @@ export default function PDFTools() {
 
         const pageText = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
         if (pageText) extracted += pageText + "\n\n";
+        page.cleanup();
       }
+      pdfDoc.destroy();
     } catch(e) {
       if (activeRunRef.current !== runId) return;
       setError("Could not read PDF: " + e.message);
@@ -4065,7 +4345,9 @@ export default function PDFTools() {
         const tc = await page.getTextContent();
         // Same approach as pdf.js' own find bar: concatenate runs, newline at each end-of-line marker.
         extracted += tc.items.map(it => (it.str || "") + (it.hasEOL ? "\n" : "")).join("").replace(/[ \t]+\n/g, "\n").trim() + "\n\n";
+        page.cleanup();
       }
+      doc.destroy();
     } catch(e) { setError("Extract error: " + e.message); return; }
     extracted = extracted.trim();
     if (!extracted) { setError("No text found — PDF may be image-based."); return; }
@@ -4087,7 +4369,13 @@ export default function PDFTools() {
     runningRef.current = true;
     const runId = activeRunRef.current + 1;
     activeRunRef.current = runId;
-    setLoading(true); setResult(null); setError(""); setOutputName(prev => prev || "output");
+    setResult(prev => {
+      // free the previous run's download links (kept a minute in case a download is still starting)
+      const urls = prev ? [prev.url, ...((prev.multiple || []).map(m => m.url))].filter(Boolean) : [];
+      if (urls.length) setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 60000);
+      return null;
+    });
+    setLoading(true); setError(""); setProgress(""); setOutputName(prev => prev || "output");
     try {
       if      (activeTool === "merge")     await runMerge();
       else if (activeTool === "split")     await runSplit();
@@ -4159,7 +4447,7 @@ export default function PDFTools() {
                 setFiles([]);
                 setLoading(false);
                 setOutputName("output");
-                setOptions({ pages:"", rotation:"90", splitMode:"pages", translateFrom: options.translateFrom, translateTo: options.translateTo, translateEngine: options.translateEngine||"claude", imgFit:"fit", imgOrient:"portrait", imgFormat:"png", imgQuality:"2", convertServer: options.convertServer||"http://localhost:3000" });
+                setOptions({ pages:"", rotation:"90", splitMode:"pages", translateFrom: options.translateFrom, translateTo: options.translateTo, translateEngine: options.translateEngine||"claude", imgFit:"fit", imgOrient:"auto", imgFormat:"png", imgQuality:"2", convertServer: options.convertServer||"http://localhost:3000" });
               }} style={{
               display:"flex", alignItems:"center", gap:"11px", width:"100%", padding:"10px 18px",
               background: activeTool===t.id ? T.accentBg : "transparent",
@@ -4338,11 +4626,19 @@ export default function PDFTools() {
                     <div style={{ fontSize:"10px", color:"#B6B5B0" }}>
                       {apiKey ? "Key saved in this browser" : "No key needed here. Paste your key only when running this file elsewhere."}
                     </div>
-                    {apiKey.trim() && !savedKeys.some(k=>k.key===apiKey.trim()) && (
-                      <button onClick={saveCurrentKey} style={{ flexShrink:0, padding:"5px 12px", borderRadius:"7px", border:"1px solid rgba(216,31,63,.35)", background:"rgba(216,31,63,.08)", color:"#D81F3F", cursor:"pointer", fontSize:"11px", fontWeight:600, fontFamily:"inherit" }}>
+                    {apiKey.trim() && !savedKeys.some(k=>k.key===apiKey.trim()) && (keyLabel === null ? (
+                      <button onClick={() => setKeyLabel(`Key …${apiKey.trim().slice(-4)}`)} style={{ flexShrink:0, padding:"5px 12px", borderRadius:"7px", border:"1px solid rgba(216,31,63,.35)", background:"rgba(216,31,63,.08)", color:"#D81F3F", cursor:"pointer", fontSize:"11px", fontWeight:600, fontFamily:"inherit" }}>
                         + Save this key
                       </button>
-                    )}
+                    ) : (
+                      <div style={{ display:"flex", alignItems:"center", gap:"5px", flexShrink:0 }}>
+                        <input autoFocus value={keyLabel} onChange={e => setKeyLabel(e.target.value)} placeholder="Name (e.g. Work)"
+                          onKeyDown={e => { if (e.key === "Enter") saveCurrentKey(keyLabel); if (e.key === "Escape") setKeyLabel(null); }}
+                          style={{ width:"130px", padding:"4px 8px", borderRadius:"6px", border:"1px solid rgba(0,0,0,.16)", fontSize:"11.5px", fontFamily:"inherit", outline:"none" }}/>
+                        <button onClick={() => saveCurrentKey(keyLabel)} style={{ padding:"4px 10px", borderRadius:"6px", border:"none", background:"#D81F3F", color:"#fff", cursor:"pointer", fontSize:"11px", fontWeight:600, fontFamily:"inherit" }}>Save</button>
+                        <button onClick={() => setKeyLabel(null)} style={{ padding:"4px 8px", borderRadius:"6px", border:"1px solid rgba(0,0,0,.12)", background:"transparent", color:"#8C8C88", cursor:"pointer", fontSize:"11px", fontFamily:"inherit" }}>Cancel</button>
+                      </div>
+                    ))}
                   </div>
                 </div>
                 )}
@@ -4443,6 +4739,7 @@ export default function PDFTools() {
                         <div style={{ color:"#8C8C88", fontSize:"12px", marginBottom:"8px" }}>Orientation</div>
                         <div style={{ display:"flex", gap:"8px" }}>
                           {[
+                            {id:"auto",      label:"Auto (match image)"},
                             {id:"portrait",  label:"Portrait"},
                             {id:"landscape", label:"Landscape"},
                           ].map(m=>(
@@ -4489,19 +4786,38 @@ export default function PDFTools() {
                 )}
                 {(activeTool==="word2pdf"||activeTool==="pdf2word")&&(
                   <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
-                    <div>
-                      <div style={{ color:T.faint, fontSize:"12px", marginBottom:"7px" }}>LibreOffice conversion server</div>
-                      <input value={options.convertServer} onChange={e=>setOptions(o=>({...o,convertServer:e.target.value}))}
-                        placeholder="http://localhost:3000" style={{ ...inputStyle, fontFamily:T.mono, fontSize:"12px" }}/>
-                    </div>
+                    {!nativeApi && (
+                      <div>
+                        <div style={{ color:T.faint, fontSize:"12px", marginBottom:"7px" }}>LibreOffice conversion server</div>
+                        <div style={{ display:"flex", gap:"8px" }}>
+                          <input value={options.convertServer} onChange={e=>setOptions(o=>({...o,convertServer:e.target.value}))}
+                            onBlur={() => checkConverter(false)}
+                            placeholder="http://localhost:3000" style={{ ...inputStyle, fontFamily:T.mono, fontSize:"12px", flex:1 }}/>
+                          <button onClick={() => checkConverter(true)} style={{ padding:"0 14px", borderRadius:"8px", border:`1px solid ${T.border}`, background:"#fff", color:T.dim, cursor:"pointer", fontSize:"12px", fontFamily:T.ui, whiteSpace:"nowrap" }}>Test connection</button>
+                        </div>
+                      </div>
+                    )}
+                    {/* Status of LibreOffice / the server */}
+                    {convStatus && (
+                      <div style={{ display:"flex", alignItems:"center", gap:"8px", fontSize:"12px", padding:"8px 12px", borderRadius:"9px",
+                        background: convStatus.checking ? "rgba(0,0,0,.03)" : convStatus.ok ? "rgba(31,138,83,.07)" : "rgba(176,30,46,.06)",
+                        border: `1px solid ${convStatus.checking ? T.border : convStatus.ok ? "rgba(31,138,83,.25)" : "rgba(176,30,46,.22)"}`,
+                        color: convStatus.checking ? T.faint : convStatus.ok ? T.good : T.bad }}>
+                        <Icon name={convStatus.checking ? "spinner" : convStatus.ok ? "check" : "alert"} size={14}/>
+                        <span>{convStatus.checking ? "Checking LibreOffice…" : (nativeApi && convStatus.ok ? "LibreOffice ready · " : "") + convStatus.text}</span>
+                        {nativeApi && !convStatus.checking && <button onClick={() => checkConverter(true)} style={{ marginLeft:"auto", background:"none", border:"none", color:T.dim, cursor:"pointer", fontSize:"11.5px", textDecoration:"underline" }}>Check again</button>}
+                      </div>
+                    )}
                     <div style={{ display:"flex", gap:"9px", alignItems:"flex-start", background:T.accentBg, border:`1px solid rgba(216,31,63,.2)`, borderRadius:"10px", padding:"11px 13px" }}>
                       <span style={{ color:T.accent, display:"flex", marginTop:"1px" }}><Icon name="alert" size={15}/></span>
-                      <div style={{ fontSize:"11.5px", color:T.dim, lineHeight:1.55 }}>
+                      <div style={{ fontSize:"11.5px", color:T.dim, lineHeight:1.6 }}>
                         {activeTool==="word2pdf"
                           ? "Converts DOCX/DOC/ODT/RTF to PDF with full layout fidelity."
-                          : "Converts a PDF into an editable Word document."}
-                        {" "}This runs through LibreOffice, which can't execute in the browser — start the included
-                        {" "}<span style={{ fontFamily:T.mono, color:T.text }}>convert-server.js</span> first, then set its URL above.
+                          : "Converts a PDF into an editable Word document (best for text-based PDFs; scanned pages stay images)."}
+                        {" "}It uses the free <b>LibreOffice</b> suite
+                        {nativeApi
+                          ? <> installed on this computer — no other setup needed. Not installed? Get it from <a href="https://www.libreoffice.org/download/download-libreoffice/" target="_blank" rel="noreferrer" style={{ color:T.accent }}>libreoffice.org</a>, then press “Check again”.</>
+                          : <>, which can't run inside a browser: install LibreOffice, then start the included <span style={{ fontFamily:T.mono, color:T.text }}>node server/convert-server.js</span> and keep the address above. Easier: the Windows / Linux app converts directly, without a server.</>}
                       </div>
                     </div>
                   </div>
@@ -4539,7 +4855,7 @@ export default function PDFTools() {
                 </button>
               ) : (
                 <button onClick={runTool} disabled={loading} style={{ width:"100%", padding:"13px", borderRadius:"10px", background:loading?T.accentBg:T.accent, border:"none", cursor:loading?"not-allowed":"pointer", color:loading?T.accent:"#FFFFFF", fontFamily:T.ui, fontSize:"14px", fontWeight:600, transition:"all .2s", display:"flex", alignItems:"center", justifyContent:"center", gap:"9px" }}>
-                  {loading ? <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={16}/></span>Processing</> : <>Run {activeTData.label}</>}
+                  {loading ? <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={16}/></span>Processing{progress ? ` · ${progress}` : "…"}</> : <>Run {activeTData.label}</>}
                 </button>
               )}
 
@@ -4603,9 +4919,19 @@ export default function PDFTools() {
                     )}
                     {result.multiple&&(
                       <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
-                        {result.isImage && (
-                          <div style={{ fontSize:"11px", color:"#8C8C88", marginBottom:"2px" }}>{result.multiple.length} images ready to download</div>
-                        )}
+                        <div style={{ display:"flex", alignItems:"center", gap:"10px", marginBottom:"2px" }}>
+                          <div style={{ fontSize:"11px", color:"#8C8C88" }}>{result.multiple.length} {result.isImage ? "images" : "files"} ready to download</div>
+                          {result.multiple.length > 1 && (
+                            <button disabled={zipping} onClick={async () => {
+                              setZipping(true);
+                              try { saveBlob(await zipFromUrls(result.multiple), `${(outputName.trim().replace(/\.(pdf|zip)$/i, "") || (result.isImage ? "pages" : "files"))}.zip`); }
+                              catch (e) { setError("Could not create the ZIP: " + e.message); }
+                              setZipping(false);
+                            }} style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", padding:"7px 14px", borderRadius:"8px", border:"none", background:T.good, color:"#fff", cursor: zipping ? "wait" : "pointer", fontSize:"12px", fontWeight:600, fontFamily:T.ui }}>
+                              <Icon name="download" size={14}/>{zipping ? "Preparing…" : "Download all (.zip)"}
+                            </button>
+                          )}
+                        </div>
                         {result.multiple.map((item,i)=>(
                           <a key={i} href={item.url} download={item.filename} style={{ display:"flex", alignItems:"center", gap:"11px", textDecoration:"none", background:T.goodBg, border:"1px solid rgba(31,138,83,.2)", borderRadius:"10px", padding:"12px 16px" }}>
                             {result.isImage
