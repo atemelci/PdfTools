@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
+import { setUiLanguage, detectLanguage } from "./i18n.js";
 
 const SIDEBAR_TOOLS = [
   { id: "editor",    label: "PDF Editor",   short: "Editor", icon: "editor",    section: "Tools", desc: "Add text, shapes & redact visually" },
@@ -324,6 +325,7 @@ const ICON_PATHS = {
   menu:      '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
   textSize:  '<path d="M3 18 7.5 7l4.5 11M4.6 14.2h5.8"/><path d="M14 18l3-7.5 3 7.5M15 15.6h4"/>',
   panel:     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  settings:  '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   eraser:    '<path d="M8.5 20H20"/><path d="M4.6 15.4 13.9 6.1a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H9.2l-4.6-4.6Z"/><path d="M9.5 10.5l5 5"/>',
   shapes:    '<circle cx="7.5" cy="7.5" r="4"/><rect x="12.5" y="12.5" width="8" height="8" rx="1.2"/><path d="M17 3.5l3.5 6h-7Z"/>',
 };
@@ -1324,10 +1326,49 @@ async function readPdfNotes(pdfLib, doc, pdfJsDoc) {
 /* ══════════════════════════════════════════
    PDF EDITOR
 ══════════════════════════════════════════ */
-function PDFEditor({ pdfLib }) {
+/* ══════════════════════════════════════════
+   CONFIRM DIALOG — "unsaved changes" questions (Save / Don't save / Cancel)
+══════════════════════════════════════════ */
+function ConfirmDialog({ title, message, actions, onCancel }) {
+  const firstRef = useRef(null);
+  useEffect(() => {
+    firstRef.current?.focus();
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  return (
+    <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}
+      style={{ position:"fixed", inset:0, zIndex:2000, background:"rgba(10,10,14,.45)", display:"flex", alignItems:"center", justifyContent:"center", padding:"16px", animation:"fadeIn .15s" }}>
+      <div role="alertdialog" aria-modal="true" aria-label={title} className="pt-card"
+        style={{ width:"min(440px, 100%)", padding:"20px 20px 16px", boxShadow:T.shadowLg, animation:"slideIn .15s ease-out" }}>
+        <div style={{ display:"flex", gap:"12px", alignItems:"flex-start" }}>
+          <span style={{ display:"flex", alignItems:"center", justifyContent:"center", width:"36px", height:"36px", borderRadius:"10px", background:T.accentBg, color:T.accent, flexShrink:0 }}><Icon name="alert" size={19}/></span>
+          <div style={{ minWidth:0 }}>
+            <div style={{ fontSize:fs(15), fontWeight:650, color:T.text, marginBottom:"6px" }}>{title}</div>
+            <div style={{ fontSize:fs(13), color:T.dim, lineHeight:1.55 }}>{message}</div>
+          </div>
+        </div>
+        <div style={{ display:"flex", gap:"8px", justifyContent:"flex-end", flexWrap:"wrap", marginTop:"18px" }}>
+          <button className="pt-btn" onClick={onCancel}>Cancel</button>
+          {actions.map((a, i) => (
+            <button key={a.label} ref={a.primary ? firstRef : undefined} className={"pt-btn" + (a.primary ? " primary" : "")}
+              style={a.danger ? { color:T.bad, borderColor:"rgba(var(--bad-rgb),.35)" } : undefined} onClick={a.onClick}>{a.label}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PDFEditor({ pdfLib, active = true, apiRef }) {
   const [file, setFile]               = useState(null);
   const [pdfDoc, setPdfDoc]           = useState(null);
   const [pageCount, setPageCount]     = useState(0);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const [confirm, setConfirm]         = useState(null);   // { title, message, actions } — unsaved-changes question
+  const openInputRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(0);
   const [docVersion, setDocVersion]   = useState(0);   // bumped each time a new PDF is loaded, forces a re-render of the canvas
   const [scale, setScale]             = useState(1.25);
@@ -1386,6 +1427,7 @@ function PDFEditor({ pdfLib }) {
   const [imageDispH, setImageDispH]         = useState(150);  // display height in canvas px
   const imageInputRef                       = useRef();
   const [outputName, setOutputName] = useState("edited");
+  const origPathRef = useRef(null);   // desktop app: where the opened PDF lives
   const [saving, setSaving]         = useState(false);
   const [saveResult, setSaveResult] = useState(null);
   const [error, setError]           = useState("");
@@ -1647,6 +1689,7 @@ function PDFEditor({ pdfLib }) {
   // Keyboard shortcuts: Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, Delete key
   useEffect(() => {
     const handleKey = (e) => {
+      if (!activeRef.current) return;            // editor hidden behind another tool
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return; // don't intercept typing
       const mod = e.ctrlKey || e.metaKey;
@@ -1783,6 +1826,9 @@ function PDFEditor({ pdfLib }) {
     historyIdxRef.current = 0; setSelected(null); setActiveComment(null); applyRot({});
     importedRef.current = []; hiddenRef.current = new Set(); alwaysHiddenRef.current = new Set();
     setFile(f);
+    // Keep the PDF's own name (and, in the desktop app, its folder) for saving.
+    setOutputName(f.name.replace(/\.pdf$/i, "") || "edited");
+    try { origPathRef.current = window.pdfToolsNative?.pathForFile?.(f) || null; } catch (_) { origPathRef.current = null; }
     try {
       const ab = await f.arrayBuffer();
       const arrForPdfJs  = new Uint8Array(ab.slice(0));
@@ -1988,7 +2034,7 @@ function PDFEditor({ pdfLib }) {
   };
   const fitScale = (mode) => {
     const col = leftColRef.current;
-    if (!pageBase || !col) return null;
+    if (!pageBase || !col || col.clientWidth < 40) return null;   // hidden (another tool is open)
     const fw = (col.clientWidth - 8) / pageBase.w;
     if (mode === "fitWidth") return fw;
     const sp = getScrollParent(col);
@@ -2314,8 +2360,9 @@ function PDFEditor({ pdfLib }) {
     setShowSymbols(false);
   };
 
-  const savePDF = async () => {
-    if (!pdfDoc) return;
+  const savePDF = async (opts = {}) => {
+    if (!pdfDoc) return false;
+    let ok = false;
     setSaving(true);
     try {
       const { rgb, StandardFonts, PDFName, PDFNumber, PDFArray, PDFDict, PDFHexString, PDFString, PDFRawStream, PDFBool, PDFRef, degrees } = pdfLib;
@@ -2673,9 +2720,55 @@ function PDFEditor({ pdfLib }) {
       const fname = `${outputName.trim().replace(/\.pdf$/i,"")||"edited"}.pdf`;
       setSaveResult(prev => { if (prev && prev.url) setTimeout(() => URL.revokeObjectURL(prev.url), 60000); return { url, filename: fname }; });
       savedAnnsRef.current = annotations;   // saved → nothing to lose on close
+      setDirtyTick(t => t + 1);
+      if (opts.deliver) {
+        // Desktop app: native Save dialog already pointing at the original file
+        // (same folder, same name — one click to save/replace). Browser: download
+        // with the same name.
+        const nat = window.pdfToolsNative;
+        if (nat?.savePdf) {
+          const r = await nat.savePdf(bytes, origPathRef.current, fname);
+          if (r && r.ok) { origPathRef.current = r.path; setSaveResult(prev => ({ ...prev, savedPath: r.path })); ok = true; }
+          else if (r && r.error) setError("Save error: " + r.error);
+          setSaving(false);
+          return ok;
+        }
+        const a = document.createElement("a"); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      }
+      ok = true;
     } catch(e) { setError(friendlyPdfError(e, "Save error: ")); }
     setSaving(false);
+    return ok;
   };
+
+  // ── Unsaved changes, close / open another PDF ──
+  const [, setDirtyTick] = useState(0);
+  const isDirty = () => !!file && savedAnnsRef.current !== null && annotationsRef.current !== savedAnnsRef.current;
+  const closePDF = () => {
+    if (renderTaskRef.current) { try { renderTaskRef.current.cancel(); } catch (_) {} renderTaskRef.current = null; }
+    if (pdfJsDocRef.current) { try { pdfJsDocRef.current.destroy(); } catch (_) {} pdfJsDocRef.current = null; }
+    setSaveResult(prev => { if (prev && prev.url) setTimeout(() => URL.revokeObjectURL(prev.url), 60000); return null; });
+    setFile(null); setPdfDoc(null); setPageCount(0); setCurrentPage(0);
+    setAnnotations([]); setHistory([[]]); setHistoryIdx(0); historyIdxRef.current = 0;
+    setSelected(null); setActiveComment(null); applyRot({}); setError("");
+    importedRef.current = []; hiddenRef.current = new Set(); alwaysHiddenRef.current = new Set();
+    savedAnnsRef.current = null;
+  };
+  // Run `then` now, or after asking what to do with unsaved edits.
+  const guardUnsaved = (verb, then) => {
+    if (!isDirty()) { then(); return; }
+    setConfirm({
+      title: "Save changes to this PDF?",
+      message: `You have edits, comments or notes that are not saved yet. If you ${verb} without saving, they will be lost.`,
+      actions: [
+        { label: "Don't save", danger: true, onClick: () => { setConfirm(null); then(); } },
+        { label: "Save PDF", primary: true, onClick: async () => { setConfirm(null); if (await savePDF({ deliver: true })) then(); } },
+      ],
+    });
+  };
+  const askClose = () => guardUnsaved("close it", closePDF);
+  const askOpen  = () => guardUnsaved("open another PDF", () => openInputRef.current?.click());
+  if (apiRef) apiRef.current = { isDirty, save: savePDF, fileName: file?.name || null };
 
   const activeCursor = editMode === "select" ? "default" : editMode === "sign" ? "crosshair" : editMode === "addText" ? "text" : editMode === "note" ? "copy" : "crosshair";
   // 1 screen px expressed in page units — for UI chrome (markers, outlines)
@@ -2713,6 +2806,8 @@ function PDFEditor({ pdfLib }) {
       {showSigModal && (
         <SignatureModal onConfirm={confirmSig} onCancel={cancelSig} />
       )}
+
+      {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(null)} />}
 
       {/* ── Toolbar: one rounded bar — tools on the left, history on the right.
              Labels collapse to icons (with tooltips) when the editor is narrow. ── */}
@@ -3100,13 +3195,24 @@ function PDFEditor({ pdfLib }) {
                 </div>
               );
             })()}
-            <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", minWidth:0 }}>
+            <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"6px", minWidth:0, flexWrap:"wrap", justifyContent:"flex-end" }}>
+              {/* The PDF stays open until it is closed here (switching tools keeps it) */}
+              <div role="group" aria-label="Document" style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:"10px", background:T.surface, height:"calc(34px * var(--fs))", padding:"0 1px" }}>
+                <button className={"pt-tool" + (sideLabels ? "" : " icon")} onClick={askOpen} title="Open another PDF" aria-label="Open another PDF" style={{ height:"calc(30px * var(--fs))", borderRadius:"8px" }}>
+                  <Icon name="file" size={15}/>{sideLabels && "Open"}
+                </button>
+                <button className={"pt-tool" + (sideLabels ? "" : " icon")} onClick={askClose} title="Close this PDF" aria-label="Close PDF" style={{ height:"calc(30px * var(--fs))", borderRadius:"8px" }}>
+                  <Icon name="close" size={15}/>{sideLabels && "Close"}
+                </button>
+                <input ref={openInputRef} type="file" accept=".pdf,application/pdf" style={{ display:"none" }}
+                  onChange={e => { const f = e.target.files[0]; e.target.value = ""; if (f) loadPDF(f); }} />
+              </div>
               <div style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:"10px", background:T.surface, height:"calc(34px * var(--fs))", padding:"0 10px 0 2px", minWidth:0 }}>
                 <input value={outputName} onChange={e => setOutputName(e.target.value)} aria-label="File name"
                   style={{ ...miniInput, border:"none", background:"transparent", boxShadow:"none", width: edW < 700 ? "84px" : "130px", fontFamily:T.mono }} placeholder="filename" />
                 <span style={{ color:T.faint, fontSize:fs(12.5), fontFamily:T.mono }}>.pdf</span>
               </div>
-              <button className="pt-btn primary" onClick={savePDF} disabled={saving} title="Save the edited PDF">
+              <button className="pt-btn primary" onClick={() => savePDF({ deliver: true })} disabled={saving} title="Save the edited PDF">
                 {saving ? <><span style={{ display:"flex", animation:"spin 1s linear infinite" }}><Icon name="spinner" size={15}/></span>Saving</> : <><Icon name="download" size={16}/>Save PDF</>}
               </button>
             </div>
@@ -3124,7 +3230,7 @@ function PDFEditor({ pdfLib }) {
               <span style={{ display:"flex", color:T.good }}><Icon name="check" size={18}/></span>
               <div style={{ flex:1 }}>
                 <div style={{ color:T.good, fontSize:fs(13), fontWeight:600 }}>PDF ready</div>
-                <div style={{ color:T.good, fontSize:fs(11), marginTop:"2px", fontFamily:T.mono }}>{saveResult.filename}</div>
+                <div data-i18n-skip="" style={{ color:T.good, fontSize:fs(11), marginTop:"2px", fontFamily:T.mono, wordBreak:"break-all" }}>{saveResult.savedPath ? `✓ ${saveResult.savedPath}` : saveResult.filename}</div>
               </div>
               <a href={saveResult.url} download={saveResult.filename} style={{
                 display:"flex", alignItems:"center", gap:"7px", padding:"8px 16px", borderRadius:"8px",
@@ -3931,12 +4037,18 @@ function AppearanceMenu({ appearance, setAppearance, resolved, compact }) {
   const cap = { fontSize:fs(10.5), fontWeight:600, letterSpacing:".1em", textTransform:"uppercase", color:T.faint, margin:"4px 2px 8px" };
   return (
     <div ref={boxRef} style={{ position:"relative" }}>
-      <button className="pt-tool" data-on={open ? "1" : "0"} onClick={() => setOpen(v => !v)} title="Appearance — theme, colour, text size" aria-label="Appearance" aria-expanded={open}>
-        <Icon name={resolved === "dark" ? "moon" : "sun"} size={17}/>{!compact && "Appearance"}
+      <button className="pt-tool" data-on={open ? "1" : "0"} onClick={() => setOpen(v => !v)} title="Settings — language, theme, colour, text size" aria-label="Settings" aria-expanded={open}>
+        <Icon name="settings" size={17}/>{!compact && "Settings"}
       </button>
       {open && (
-        <div className="pt-menu" role="dialog" aria-label="Appearance" style={{ position:"absolute", top:"calc(100% + 8px)", right:0, zIndex:120, width:"min(300px, calc(100vw - 24px))", padding:"14px", animation:"slideIn .15s ease-out" }}>
-          <div style={cap}>Theme</div>
+        <div className="pt-menu" role="dialog" aria-label="Settings" style={{ position:"absolute", top:"calc(100% + 8px)", right:0, zIndex:120, width:"min(300px, calc(100vw - 24px))", padding:"14px", animation:"slideIn .15s ease-out" }}>
+          <div style={cap}>Language</div>
+          <div className="pt-seg">
+            {[["en","English"],["tr","Türkçe"]].map(([id, label]) => (
+              <button key={id} data-on={appearance.lang === id ? "1" : "0"} onClick={() => setAppearance({ lang: id })} lang={id} data-i18n-skip="">{label}</button>
+            ))}
+          </div>
+          <div style={{ ...cap, marginTop:"16px" }}>Theme</div>
           <div className="pt-seg">
             {[["light","Light","sun"],["dark","Dark","moon"],["system","System","monitor"]].map(([id, label, ic]) => (
               <button key={id} data-on={appearance.mode === id ? "1" : "0"} onClick={() => setAppearance({ mode: id })}><Icon name={ic} size={15}/>{label}</button>
@@ -3978,7 +4090,7 @@ function AppearanceMenu({ appearance, setAppearance, resolved, compact }) {
 export default function PDFTools() {
   // ── Appearance (saved per device) ──
   const [appearance, setAppearanceState] = useState(() => {
-    const d = { mode: "system", accent: "crimson", size: "m" };
+    const d = { mode: "system", accent: "crimson", size: "m", lang: detectLanguage() };
     try { return { ...d, ...JSON.parse(localStorage.getItem("pt_appearance") || "{}") }; } catch (_) { return d; }
   });
   const setAppearance = (patch) => setAppearanceState(a => ({ ...a, ...patch }));
@@ -3997,10 +4109,14 @@ export default function PDFTools() {
     r.style.setProperty("--fs-user", String((TEXT_SIZES.find(t => t.id === appearance.size) || TEXT_SIZES[1]).scale));
     try { localStorage.setItem("pt_appearance", JSON.stringify(appearance)); } catch (_) {}
   }, [appearance, resolvedTheme]);
+  // Interface language (English / Türkçe) — applied to all visible UI text.
+  useLayoutEffect(() => { setUiLanguage(appearance.lang); }, [appearance.lang]);
   // Desktop app: window frame / native dialogs follow the chosen theme.
   useEffect(() => { try { window.pdfToolsNative?.setTheme?.(appearance.mode); } catch (_) {} }, [appearance.mode]);
   const vw = useViewportWidth();
   const [navOpen, setNavOpen] = useState(false);
+  const editorApiRef = useRef(null);
+  const [leaveAsk, setLeaveAsk] = useState(null);   // { to } — leaving the editor with unsaved edits
   useEffect(() => { if (vw >= 820) setNavOpen(false); }, [vw]);
 
   const [activeTool, setActiveTool]     = useState("editor");
@@ -4863,6 +4979,16 @@ export default function PDFTools() {
   const showOutputName = activeTool !== "extract" && activeTool !== "editor" && activeTool !== "translate";
 
   const selectTool = (id) => {
+    if (id === activeTool) { setNavOpen(false); return; }
+    const ed = editorApiRef.current;
+    if (activeTool === "editor" && !leaveAsk && ed && ed.isDirty()) {
+      setNavOpen(false);
+      setLeaveAsk({ to: id });
+      return;
+    }
+    doSelectTool(id);
+  };
+  const doSelectTool = (id) => {
     activeRunRef.current += 1;
                 if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
                 runningRef.current = false;
@@ -4907,6 +5033,19 @@ export default function PDFTools() {
   return (
     <div className="pt-app" style={{ display:"flex", flexDirection:"column", background:T.bg, fontFamily:T.ui, color:T.text, overflow:"hidden" }}>
       <style>{THEME_CSS}</style>
+      {leaveAsk && (() => {
+        const to = SIDEBAR_TOOLS.find(t => t.id === leaveAsk.to);
+        const go = () => { const id = leaveAsk.to; setLeaveAsk(null); doSelectTool(id); };
+        return (
+          <ConfirmDialog title="Save your PDF edits first?"
+            message={<>You have unsaved changes in the PDF Editor. The PDF stays open there either way — come back any time — but you can save a copy now before opening <b>{to?.label}</b>.</>}
+            onCancel={() => setLeaveAsk(null)}
+            actions={[
+              { label: "Continue without saving", onClick: go },
+              { label: "Save PDF & continue", primary: true, onClick: async () => { const ok = await editorApiRef.current?.save({ deliver: true }); if (ok) go(); else setLeaveAsk(null); } },
+            ]}/>
+        );
+      })()}
 
       {/* Header */}
       <header style={{ flexShrink:0, borderBottom:`1px solid ${T.border}`, padding: layout === "full" ? "0 24px" : "0 14px", height:"calc(58px * var(--fs))", display:"flex", alignItems:"center", gap:"12px", background:T.surface, position:"relative", zIndex:30 }}>
@@ -4961,8 +5100,10 @@ export default function PDFTools() {
         {/* Main */}
         <main style={{ flex:1, minWidth:0, overflow:"auto", padding:mainPad }}>
 
-          {activeTool === "editor" && (
-            <div style={{ height:"100%" }}>
+          {/* The editor stays mounted (hidden) while other tools are used, so an
+              open PDF and its edits are never lost by switching tools. */}
+          {(
+            <div style={{ height:"100%", display: activeTool === "editor" ? "block" : "none" }}>
               <div style={{ marginBottom:"16px", display:"flex", alignItems:"center", gap:"11px" }}>
                 <span style={{ display:"flex", alignItems:"center", justifyContent:"center", width:"34px", height:"34px", borderRadius:"8px", background:T.accentBg, color:T.accent }}><Icon name="editor" size={19}/></span>
                 <div>
@@ -4970,7 +5111,7 @@ export default function PDFTools() {
                   <div style={{ fontSize:fs(12.5), color:T.faint }}>Add text, shapes, images & redactions visually</div>
                 </div>
               </div>
-              {pdfLib ? <PDFEditor pdfLib={pdfLib} /> : <div style={{ color:T.dim, padding:"40px", textAlign:"center" }}>Loading PDF engine…</div>}
+              {pdfLib ? <PDFEditor pdfLib={pdfLib} active={activeTool === "editor"} apiRef={editorApiRef} /> : <div style={{ color:T.dim, padding:"40px", textAlign:"center" }}>Loading PDF engine…</div>}
             </div>
           )}
 
@@ -5256,7 +5397,7 @@ export default function PDFTools() {
                     ? <>Drop images (JPG, PNG, JPEG), or <span style={{ color:T.accent }}>browse files</span></>
                     : activeTool==="word2pdf"
                     ? <>Drop a Word file (DOCX, DOC, ODT), or <span style={{ color:T.accent }}>browse files</span></>
-                    : <>Drop PDF{activeTool==="merge"?"s":""} here, or <span style={{ color:T.accent }}>browse files</span></>}
+                    : <>{activeTool==="merge" ? "Drop PDFs here, or" : "Drop PDF here, or"} <span style={{ color:T.accent }}>browse files</span></>}
                 </div>
                 <input ref={fileInputRef} type="file"
                   accept={activeTool==="img2pdf" ? ".jpg,.jpeg,.png,.gif,.webp,.bmp,image/*" : activeTool==="word2pdf" ? ".doc,.docx,.odt,.rtf" : ".pdf"}

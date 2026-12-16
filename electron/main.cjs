@@ -133,6 +133,24 @@ if (!gotLock) {
     });
   }
 
+  // Save an edited PDF: the user picks the place in a native dialog that starts
+  // at the original file (same folder, same name).
+  ipcMain.handle("pdf:save", async (_e, req) => {
+    try {
+      const bytes = req && req.bytes;
+      if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_BYTES * 3) throw new Error("Nothing to save.");
+      let name = String((req && req.name) || "edited.pdf").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 200);
+      if (!/\.pdf$/i.test(name)) name += ".pdf";
+      const orig = req && typeof req.originalPath === "string" && path.isAbsolute(req.originalPath) ? req.originalPath : null;
+      const defaultPath = orig ? path.join(path.dirname(orig), name) : path.join(app.getPath("documents"), name);
+      const r = await dialog.showSaveDialog(mainWindow, { title: "Save PDF", defaultPath, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+      if (r.canceled || !r.filePath) return { canceled: true };
+      const out = /\.pdf$/i.test(r.filePath) ? r.filePath : r.filePath + ".pdf";
+      await fs.promises.writeFile(out, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+      return { ok: true, path: out };
+    } catch (e) { return { error: e.message || String(e) }; }
+  });
+
   ipcMain.on("theme:set", (_e, mode) => {
     if (!THEME_MODES.includes(mode) || nativeTheme.themeSource === mode) return;
     nativeTheme.themeSource = mode;
