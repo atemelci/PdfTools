@@ -86,7 +86,9 @@ sudo apt install ./PDF-Tools.deb
 
 **TR** — PDF düzenleyici: Acrobat benzeri yorumlar, görsel eklenebilen yapışkan notlar, not ve metinlerde semboller (α β → ✓ …), sayfa numarası yazıp doğrudan gitme, −/+ veya Ctrl+tekerlek ile yakınlaştırma, tek sayfayı veya tüm sayfaları döndürme (Ctrl+Shift+Artı / Eksi) — yorumlar ve eklemeler sayfayla birlikte döner, döndürme PDF'e kaydedilir.
 
-**Appearance / Görünüm :** Light, Dark or System theme · Crimson, Violet, Ocean or Teal colour · four text & icon sizes. The layout adapts to the window: full sidebar, icon rail, or a menu on small screens and phones. / Açık, Koyu veya Sistem teması · dört renk · dört yazı-simge boyutu; düzen pencere boyutuna göre uyarlanır.
+**Your work stays open / Çalışmanız açık kalır :** the PDF open in the editor stays open while you use other tools; switching away or closing it with unsaved edits asks whether to save first. **Save PDF** keeps the file's own name — in the Windows / Linux app the save dialog opens right at the original file. / Düzenleyicide açık PDF, başka araçlara geçince de açık kalır; kaydedilmemiş değişiklik varsa çıkmadan önce sorulur. **Save PDF** dosyanın kendi adını kullanır; masaüstü uygulamada kaydetme penceresi doğrudan orijinal dosyada açılır.
+
+**Settings / Ayarlar :** English or Türkçe interface · Light, Dark or System theme · Crimson, Violet, Ocean or Teal colour · four text & icon sizes. The layout adapts to the window: full sidebar, icon rail, or a menu on small screens and phones. / Açık, Koyu veya Sistem teması · dört renk · dört yazı-simge boyutu; düzen pencere boyutuna göre uyarlanır.
 
 ## Build it with
 
